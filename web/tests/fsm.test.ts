@@ -189,6 +189,29 @@ describe("15% volume boundary", () => {
     expect(r.state).toBe("Verified");
     expect(r.badges).toContain("disputed_recovered");
   });
+
+  test("mismatch then recovery without any GPS -> disputed_recovered comes from mismatch alone", () => {
+    const mismatched: AppEvent = {
+      idempotency_key: "x:plant_ack:bad",
+      job_id: "H01",
+      event_type: "plant_ack",
+      payload: { m3: 3.824, source: "ptar_pin", pin_ok: true },
+      client_ts: T0,
+      server_ts: T0 + 60 * 1000,
+    };
+    const good: AppEvent = {
+      idempotency_key: "x:plant_ack:good",
+      job_id: "H01",
+      event_type: "plant_ack",
+      payload: { m3: 4.4, source: "ptar_pin", pin_ok: true },
+      client_ts: T0,
+      server_ts: T0 + 2 * 60 * 1000,
+    };
+    const e = [...scenario1Events(T0), mismatched, good].sort((a, b) => a.server_ts - b.server_ts);
+    const r = evaluate(job("H01"), e, NOW, CFG);
+    expect(r.state).toBe("Verified");
+    expect(r.badges).toContain("disputed_recovered");
+  });
 });
 
 describe("device GPS never disputes", () => {
