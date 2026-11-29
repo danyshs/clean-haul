@@ -165,7 +165,7 @@ tr.row-changed > td:first-child { font-weight: 800; }
 
 .muted { color: var(--ink-soft); }
 
-code { background: var(--info-bg); color: var(--info-ink); padding: 0.08em 0.4em; border-radius: 6px; font-size: 0.9em; }
+code { background: none; color: var(--ink-soft); padding: 0; border-radius: 0; font-size: 0.9em; }
 small { color: var(--ink-soft); }
 .panel {
   background: var(--paper);
@@ -195,8 +195,20 @@ small { color: var(--ink-soft); }
   .stack label input:not([type="checkbox"]), .stack label select { width: 100% !important; margin: 0.25rem 0 0 !important; }
 }
 
+.jobcard {
+  background: var(--paper); border: 1px solid var(--hair);
+  border-radius: var(--radius); padding: 0.7rem 0.9rem;
+  box-shadow: var(--shadow);
+}
+.jobcard p { line-height: 1.3; }
 .jobcard > div:first-child { flex-wrap: nowrap; }
 .jobcard > div:first-child > .badge { flex-shrink: 0; }
+@media (max-width: 1023.98px) {
+  .badge-state-requested, .badge-state-pending,
+  .badge-state-verified, .badge-state-disputed { font-size: 1.3rem; }
+  .badge-state-requested, .badge-state-pending,
+  .badge-state-verified, .badge-state-disputed { padding: 0.28em 0.8em; }
+}
 
 .tool > summary {
   cursor: pointer; font-weight: 700; padding: 0.4em 0.85em;

@@ -148,11 +148,14 @@ export function PlantPage(): JSX.Element {
           {matches.map((j) => (
             <div key={j.job_id} className="jobcard">
               <div className="inline" style={{ justifyContent: "space-between", width: "100%" }}>
-                <strong><code>{j.job_id}</code> · {j.property_name}</strong>
+                <strong>{j.property_name}</strong>
                 <StateBadges state={j.state} badges={[]} flash={false} reason={j.dispute_reason} />
               </div>
+              <p className="muted" style={{ margin: "0.15rem 0" }}>
+                <small># {j.job_id} · 🚚 {j.plate} · {j.declared_m3 === null ? t("unknown") : `${j.declared_m3.toFixed(1)} m³`}</small>
+              </p>
               <p style={{ margin: "0.15rem 0" }}>
-                {j.plate} · {j.declared_m3 === null ? t("unknown") : `${j.declared_m3.toFixed(1)} m³`}
+                <small className="muted">🛁 {j.ptar_name}</small>
               </p>
               <button onClick={() => submitClose(j.job_id)} aria-label={`Confirmar recepción de ${j.job_id}`}>
                 {t("plant_close")}

@@ -121,7 +121,7 @@ export function PropertyPage(): JSX.Element {
         <div className="lg:hidden stack" style={{ marginTop: "0.75rem" }} aria-label="Bitácora de cadena de custodia">
           {bitacoraRows(visible).map((r, i) => (
             <div key={visible[i]!.job_id} className="jobcard">
-              <strong>{visible[i]!.job_id}</strong>
+              <strong className="muted" style={{ fontWeight: 600 }}><small># {visible[i]!.job_id}</small></strong>
               {r.map((c, k) => (
                 <p key={k} style={{ margin: "0.1rem 0" }}>
                   <small>{COLUMNS[k]}:</small>{" "}

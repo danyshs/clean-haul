@@ -14,11 +14,14 @@ function JobCard({ j, fresh }: { j: BoardJob; fresh: boolean }): JSX.Element {
   return (
     <div className={"jobcard" + (fresh ? " row-changed" : "")}>
       <div className="inline" style={{ justifyContent: "space-between", width: "100%" }}>
-        <strong><code>{j.job_id}</code> · {j.property_name}</strong>
+        <strong>{j.property_name}</strong>
         <StateBadges state={j.state} badges={[]} flash={false} reason={j.dispute_reason} />
       </div>
+      <p className="muted" style={{ margin: "0.15rem 0" }}>
+        <small># {j.job_id} · {j.hauler_name} · 🚚 {j.plate}</small>
+      </p>
       <p style={{ margin: "0.15rem 0" }}>
-        {j.hauler_name} ({j.plate}) → {j.ptar_name}
+        <small className="muted">🛁 {j.ptar_name}</small>
       </p>
       <p className="inline" style={{ margin: 0 }}>
         {j.declared_m3 === null ? <span className="badge badge-note badge-compact">{t("unknown")} m³</span> :
