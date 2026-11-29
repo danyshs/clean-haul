@@ -49,6 +49,7 @@ Twilio (WhatsApp sandbox). All data on the live board is fictional sample data.
 ## Contributors, licence, final version
 
 - Contributors: Danysh S — product design, code, testing and pitch (solo build).
+- Resources: the SPUR Innovation Center kindly provided access to their resources for this project.
 - AI usage disclosure: an AI coding assistant (Claude Code, Anthropic) supported
   development of parts of the code and site copy; every line was reviewed, tested
   and accepted by the contributor.
