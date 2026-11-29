@@ -1,0 +1,139 @@
+
+import type { JobState } from "./fsm";
+import type { BoardJob } from "./board";
+import {
+  enqueue,
+  flushQueue,
+  queueCount,
+  type QueuedEvent,
+} from "./offline";
+
+export type { BoardJob } from "./board";
+
+export interface EventInput {
+  job_id: string;
+  event_type: string;
+  payload: Record<string, unknown>;
+  client_nonce: string;
+  client_ts: number;
+}
+
+export type SubmitOutcome =
+  | { ok: true; state: JobState; queued: boolean }
+  | { ok: false; reason: "enqueue_failed"; message: string };
+
+let simulateOffline = false;
+let forceSaveFailure = false;
+
+export function setSimulateOffline(v: boolean): void {
+  simulateOffline = v;
+}
+export function setForceSaveFailure(v: boolean): void {
+  forceSaveFailure = v;
+}
+
+export async function fetchBoard(): Promise<BoardJob[]> {
+  const res = await fetch("/api/jobs", { cache: "no-store" });
+  if (!res.ok) throw new Error(`tablero: ${res.status}`);
+  const body = (await res.json()) as { jobs: BoardJob[] };
+  return body.jobs;
+}
+
+export async function fetchJob(jobId: string): Promise<BoardJob | null> {
+  const res = await fetch(`/api/jobs?job_id=${encodeURIComponent(jobId)}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`trabajo: ${res.status}`);
+  const body = (await res.json()) as { job: BoardJob | null };
+  return body.job;
+}
+
+let nonceCounter = 0;
+export function mintNonce(): string {
+
+  nonceCounter += 1;
+  return `n${Date.now().toString(36)}x${nonceCounter.toString(36)}`;
+}
+
+async function postEvent(input: EventInput): Promise<Response> {
+  return fetch("/api/events", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export async function submitEvent(input: EventInput): Promise<SubmitOutcome> {
+  const queuedEvent: QueuedEvent = {
+    idempotency_key: `${input.job_id}:${input.event_type}:${input.client_nonce}`,
+    job_id: input.job_id,
+    event_type: input.event_type as QueuedEvent["event_type"],
+    payload: input.payload,
+    client_nonce: input.client_nonce,
+    client_ts: input.client_ts,
+    queued_at: Date.now(),
+  };
+
+  if (simulateOffline) {
+    try {
+      await enqueue(queuedEvent);
+      return { ok: true, state: "Pendiente de PTAR", queued: true };
+    } catch (e) {
+      return { ok: false, reason: "enqueue_failed", message: String(e) };
+    }
+  }
+
+  if (forceSaveFailure) {
+    return { ok: false, reason: "enqueue_failed", message: "guardado fallido (demo)" };
+  }
+
+  try {
+    const res = await postEvent(input);
+    if (res.ok) {
+      const body = (await res.json()) as { state: JobState };
+      return { ok: true, state: body.state, queued: false };
+    }
+
+    return { ok: false, reason: "enqueue_failed", message: `API ${res.status}` };
+  } catch {
+
+    try {
+      await enqueue(queuedEvent);
+    } catch (e) {
+      return { ok: false, reason: "enqueue_failed", message: String(e) };
+    }
+    return { ok: false, reason: "enqueue_failed", message: "sin conexión — en cola" };
+  }
+}
+
+export async function replayQueue(): Promise<number> {
+  return flushQueue(async (ev) => {
+    const res = await postEvent({
+      job_id: ev.job_id,
+      event_type: ev.event_type,
+      payload: ev.payload as Record<string, unknown>,
+      client_nonce: ev.client_nonce,
+      client_ts: ev.client_ts,
+    });
+    if (!res.ok) throw new Error(`replay falló con ${res.status}`);
+  });
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("online", () => {
+    void replayQueue();
+  });
+}
+
+export async function currentQueueCount(): Promise<number> {
+  return queueCount();
+}
+
+let injectedDropoff: { lat: number; lng: number } | null = null;
+
+export function setInjectedDropoff(c: { lat: number; lng: number } | null): void {
+  injectedDropoff = c;
+}
+export function getInjectedDropoff(): { lat: number; lng: number } | null {
+  return injectedDropoff;
+}

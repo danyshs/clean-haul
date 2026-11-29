@@ -1,0 +1,112 @@
+
+import type { JSX } from "preact";
+import { usePolling } from "../hooks/usePolling";
+import { fetchBoard } from "../lib/api";
+import { StateBadges, BadgeChip, useJustChanged } from "../components/StateBadge";
+import { DebugBar } from "../components/DebugBar";
+import { WhatsAppQRCard } from "../components/WhatsAppQRCard";
+import type { BoardJob } from "../lib/board";
+import { TOWN, CANTON } from "../config/locality";
+import { useI18n } from "../lib/i18n";
+
+function JobCard({ j, fresh }: { j: BoardJob; fresh: boolean }): JSX.Element {
+  const { t } = useI18n();
+  return (
+    <div className={"jobcard" + (fresh ? " row-changed" : "")}>
+      <div className="inline" style={{ justifyContent: "space-between", width: "100%" }}>
+        <strong><code>{j.job_id}</code> · {j.property_name}</strong>
+        <StateBadges state={j.state} badges={[]} flash={false} />
+      </div>
+      <p style={{ margin: "0.15rem 0" }}>
+        {j.hauler_name} ({j.plate}) → {j.ptar_name}
+      </p>
+      <p className="inline" style={{ margin: 0 }}>
+        {j.declared_m3 === null ? <span className="badge badge-note badge-compact">{t("unknown")} m³</span> :
+          <>{j.declared_m3.toFixed(1)} m³ {j.received_m3 === null ? "→ —" : `→ ${j.received_m3.toFixed(1)} m³`}</>}
+        {j.badges.map((b) => <BadgeChip key={b} badge={b} />)}
+        {j.stale_warning ? <span className="badge badge-note badge-compact">Sin llegada PTAR (&gt;12h)</span> : null}
+        {fresh ? <span className="just-changed">cambió / just changed</span> : null}
+      </p>
+    </div>
+  );
+}
+
+function BoardTable({ jobs, fresh }: { jobs: BoardJob[]; fresh: Set<string> }): JSX.Element {
+  const { t } = useI18n();
+  if (jobs.length === 0) {
+    return <p className="badge badge-note">{t("board_empty")}</p>;
+  }
+  return (
+    <>
+      <div className="overflow-x-auto hidden lg:block">
+        <table aria-label="Tablero de trabajos">
+          <thead>
+            <tr>
+              <th scope="col">{t("th_job")}</th>
+              <th scope="col">{t("th_property")}</th>
+              <th scope="col">{t("th_hauler")}</th>
+              <th scope="col">{t("th_plate")}</th>
+              <th scope="col">{t("th_declared")}</th>
+              <th scope="col">{t("th_received")}</th>
+              <th scope="col">{t("th_ptar")}</th>
+              <th scope="col">{t("th_state")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {jobs.map((j) => (
+              <tr key={j.job_id} className={fresh.has(j.job_id) ? "row-changed" : undefined}>
+                <td>{j.job_id}</td>
+                <td>{j.property_name}</td>
+                <td>{j.hauler_name}</td>
+                <td>{j.plate}</td>
+                <td>{j.declared_m3 === null ? t("unknown") : j.declared_m3.toFixed(1)}</td>
+                <td>{j.received_m3 === null ? "—" : j.received_m3.toFixed(1)}</td>
+                <td>{j.ptar_name}</td>
+                <td><StateBadges state={j.state} badges={j.badges} stale={j.stale_warning} flash={fresh.has(j.job_id)} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      { }
+      <div className="lg:hidden stack" aria-label="Tablero de trabajos">
+        {jobs.map((j) => (
+          <JobCard key={j.job_id} j={j} fresh={fresh.has(j.job_id)} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+export function BoardPage(): JSX.Element {
+  const { data, error } = usePolling(fetchBoard, 5000);
+  const jobs = data ?? [];
+  const canonical = jobs.filter((j) => j.job_id.startsWith("H"));
+  const live = jobs.filter((j) => j.job_id.startsWith("J"));
+  const fresh = useJustChanged(jobs);
+  const { t } = useI18n();
+
+  return (
+    <>
+      <h1 className="text-2xl sm:text-4xl">{t("board_title")}</h1>
+      <p>
+        {t("board_sub")} — {TOWN}, {CANTON}. <small>{t("board_note")}</small>
+      </p>
+      { }
+      <div className="inline" style={{ marginBottom: "0.75rem" }}>
+        <details className="tool">
+          <summary>WhatsApp Sandbox</summary>
+          <WhatsAppQRCard />
+        </details>
+        <DebugBar onDone={() => undefined} />
+      </div>
+      <BoardTable jobs={canonical} fresh={fresh} />
+      {live.length > 0 ? (
+        <p className="jlist">
+          {t("board_live")} {live.map((j) => j.job_id).join(", ")}
+        </p>
+      ) : null}
+      {error ? <p className="badge badge-warn" role="alert">{error}</p> : null}
+    </>
+  );
+}

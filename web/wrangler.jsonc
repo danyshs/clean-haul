@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "clean-haul",
+  "main": "src/worker/index.ts",
+
+  "routes": [{ "pattern": "cleanhaul.tech", "custom_domain": true }],
+
+  "workers_dev": true,
+  "preview_urls": false,
+  "compatibility_date": "2024-09-23",
+
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+
+    "not_found_handling": "single-page-application"
+  }
+}
