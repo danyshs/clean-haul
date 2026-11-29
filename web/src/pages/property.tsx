@@ -143,7 +143,7 @@ export function PropertyPage(): JSX.Element {
             <tr key={j.job_id} className={tripsFresh.has(j.job_id) ? "row-changed" : undefined}>
               <td>{j.job_id}</td>
               <td>{j.declared_m3 === null ? t("unknown") : j.declared_m3.toFixed(1)}</td>
-              <td><StateBadges state={j.state} badges={j.badges} stale={j.stale_warning} flash={tripsFresh.has(j.job_id)} /></td>
+              <td><StateBadges state={j.state} badges={j.badges} stale={j.stale_warning} flash={tripsFresh.has(j.job_id)} reason={j.dispute_reason} /></td>
             </tr>
           ))}
         </tbody>

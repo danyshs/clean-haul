@@ -107,6 +107,54 @@ describe("scenario fixtures through evaluate", () => {
   });
 });
 
+describe("PTAR PIN gate", () => {
+  const badPinAck: AppEvent = {
+    idempotency_key: "x:plant_ack:badpin",
+    job_id: "H04",
+    event_type: "plant_ack",
+    payload: { m3: 4.4, source: "ptar_pin", pin: "0000", pin_ok: false },
+    client_ts: T0,
+    server_ts: T0 + 90 * 1000,
+  };
+  test("ack with pin_ok: false is ignored — job stays Disputed by geofence", () => {
+    const events = [...scenario4Events(T0), badPinAck].sort((a, b) => a.server_ts - b.server_ts);
+    const r = evaluate(job("H04"), events, NOW, CFG);
+    expect(r.state).toBe("Disputed");
+    expect(r.received_m3).toBeNull();
+    expect(r.dispute_reason).toBe("geofence");
+  });
+  test("a prior rejected ack never mutes a later good one", () => {
+    const good: AppEvent = {
+      idempotency_key: "x:plant_ack:goodpin",
+      job_id: "H04",
+      event_type: "plant_ack",
+      payload: { m3: 3.825, source: "ptar_pin", pin: "3916", pin_ok: true },
+      client_ts: T0,
+      server_ts: T0 + 120 * 1000,
+    };
+    const events = [...scenario4Events(T0), badPinAck, good].sort((a, b) => a.server_ts - b.server_ts);
+    const r = evaluate(job("H04"), events, NOW, CFG);
+    expect(r.received_m3).toBe(3.825);
+    expect(r.badges).toContain("disputed_recovered");
+  });
+});
+
+describe("dispute reasons", () => {
+  test("far dropoff reports the geofence reason", () => {
+    expect(ev("H04", scenario4Events(T0)).dispute_reason).toBe("geofence");
+  });
+  test("volume mismatch reports the mismatch reason", () => {
+    expect(ev("H04", [{
+      idempotency_key: "m:1",
+      job_id: "H04",
+      event_type: "plant_ack",
+      payload: { m3: 3.824, source: "ptar_pin", pin_ok: true },
+      client_ts: T0,
+      server_ts: T0 + 60 * 1000,
+    }]).dispute_reason).toBe("mismatch");
+  });
+});
+
 describe("15% volume boundary", () => {
   function ack(m3: number): AppEvent[] {
     return [

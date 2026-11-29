@@ -95,9 +95,13 @@ if [ ! -e dist-worker/index.js ]; then
 fi
 grn "gate: worker bundles under wrangler dry-run"
 
-if [ ! -e "../local-docs/PITCH_RUNBOOK.md" ]; then
-  red "gate: FAIL — missing ../local-docs/PITCH_RUNBOOK.md"
-  exit 1
+if [ -d ../local-docs ]; then
+  if [ ! -e "../local-docs/PITCH_RUNBOOK.md" ]; then
+    red "gate: FAIL — missing ../local-docs/PITCH_RUNBOOK.md"
+    exit 1
+  fi
+  grn "gate: pitch runbook present"
+else
+  grn "gate: pitch runbook check skipped (local file, not in this clone)"
 fi
-grn "gate: pitch runbook present"
 grn "gate: PASS"

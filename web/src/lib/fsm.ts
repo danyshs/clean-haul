@@ -60,8 +60,11 @@ export interface FsmConfig {
   sameOperator: (job: JobRow) => boolean;
 }
 
+export type DisputeReason = "geofence" | "mismatch";
+
 export interface EvalResult {
   state: JobState;
+  dispute_reason?: DisputeReason;
   declared_m3: number | null;
   received_m3: number | null;
 
@@ -131,6 +134,7 @@ export function evaluate(
         hasDriverEventAfterPickup = true;
         break;
       case "plant_ack": {
+        if (e.payload.pin_ok === false && e.payload.source === "ptar_pin") break;
         received = e.payload.m3 ?? null;
         lastAckSource = e.payload.source ?? null;
         if (declared !== null && e.payload.m3 != null) {
@@ -146,7 +150,7 @@ export function evaluate(
     const ratio = mismatchRatio(declared, received);
     if (ratio > config.mismatchMaxRatio) {
 
-      return { state: "Disputed", declared_m3: declared, received_m3: received, unknown_volume: false, badges: [] };
+      return { state: "Disputed", declared_m3: declared, received_m3: received, unknown_volume: false, badges: [], dispute_reason: "mismatch" };
     }
 
     const badges: Badge[] = [];
@@ -165,7 +169,7 @@ export function evaluate(
 
   if (farEver) {
 
-    return { state: "Disputed", declared_m3: declared, received_m3: null, unknown_volume: false, badges: [] };
+    return { state: "Disputed", declared_m3: declared, received_m3: null, unknown_volume: false, badges: [], dispute_reason: "geofence" };
   }
 
   if (pickedTs !== null) {

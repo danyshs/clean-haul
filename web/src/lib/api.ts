@@ -20,7 +20,8 @@ export interface EventInput {
 
 export type SubmitOutcome =
   | { ok: true; state: JobState; queued: boolean }
-  | { ok: false; reason: "enqueue_failed"; message: string };
+  | { ok: false; reason: "enqueue_failed"; message: string }
+  | { ok: false; reason: "rejected"; message: string };
 
 let simulateOffline = false;
 let forceSaveFailure = false;
@@ -94,6 +95,10 @@ export async function submitEvent(input: EventInput): Promise<SubmitOutcome> {
       return { ok: true, state: body.state, queued: false };
     }
 
+    if (res.status === 403 || res.status === 400) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      return { ok: false, reason: "rejected", message: body.error ?? `API ${res.status}` };
+    }
     return { ok: false, reason: "enqueue_failed", message: `API ${res.status}` };
   } catch {
 

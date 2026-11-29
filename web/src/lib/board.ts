@@ -6,6 +6,7 @@ import {
   staleWarning,
   type AppEvent,
   type Badge,
+  type DisputeReason,
   type FsmConfig,
   type JobRow,
   type JobState,
@@ -23,6 +24,7 @@ export interface BoardJob {
   state: JobState;
   received_m3: number | null;
   badges: Badge[];
+  dispute_reason: DisputeReason | null;
   stale_warning: boolean;
   created_at: number;
   picked_at: number | null;
@@ -63,6 +65,7 @@ export function buildBoard(
       state: r.state,
       received_m3: r.received_m3,
       badges: r.badges,
+      dispute_reason: r.dispute_reason ?? null,
       stale_warning: stale,
       created_at: job.created_at,
       picked_at: lastPickedTs(events),

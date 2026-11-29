@@ -23,6 +23,8 @@ SDG 6.3 (wastewater safely treated).
   each haul with a gate PIN; volume mismatches beyond 15% and drop-offs outside the
   500 m geofence around the PTAR dispute the record.
 - Unknown data is never coerced to zero, and duplicates never overwrite an original.
+- `POST /api/debug` is open by design: it operates only on fictional sample rows for
+  live demos and holds no secrets or personal data.
 
 ## Repo layout
 

@@ -49,7 +49,7 @@ async function runParsed(
       job_id: parsed.job_id,
       event_type: "plant_ack",
       payload: { m3: parsed.m3, source: "whatsapp_sandbox" },
-      client_nonce: `wa${nowMs}`,
+      client_nonce: crypto.randomUUID(),
       client_ts: nowMs,
     }, nowMs, cfg);
     return {

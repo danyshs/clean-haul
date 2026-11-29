@@ -34,6 +34,7 @@ export function PlantPage(): JSX.Element {
   const [pin, setPin] = useState("");
   const [gridCut, setGridCut] = useState(false);
   const [pending, setPending] = useState<CloseDraft | null>(null);
+  const [closeError, setCloseError] = useState("");
   const [simText, setSimText] = useState("SOLICITAR");
   const [simReply, setSimReply] = useState("");
   const { t } = useI18n();
@@ -51,7 +52,17 @@ export function PlantPage(): JSX.Element {
       client_nonce: draft.client_nonce,
       client_ts: Date.now(),
     });
-    if (!outcome.ok) { setPending(draft); return; }
+    if (!outcome.ok) {
+      if (outcome.reason === "rejected") {
+        setPending(null);
+        setCloseError(outcome.message);
+        return;
+      }
+      setCloseError("");
+      setPending(draft);
+      return;
+    }
+    setCloseError("");
     setPending(null);
   }
 
@@ -90,6 +101,7 @@ export function PlantPage(): JSX.Element {
       {pending !== null ? (
         <SaveRetry message={t("plant_retry_close")} onRetry={() => void close(pending)} />
       ) : null}
+      {closeError !== "" ? <p className="badge badge-warn" role="alert">{closeError}</p> : null}
 
       <div className="panel">
         <label>
@@ -115,7 +127,7 @@ export function PlantPage(): JSX.Element {
                   <td>{j.property_name}</td>
                   <td>{j.plate}</td>
                   <td>{j.declared_m3 === null ? t("unknown") : j.declared_m3.toFixed(1)}</td>
-                  <td><StateBadges state={j.state} badges={j.badges} stale={j.stale_warning} /></td>
+                  <td><StateBadges state={j.state} badges={j.badges} stale={j.stale_warning} reason={j.dispute_reason} /></td>
                   <td>
                     <button onClick={() => submitClose(j.job_id)} aria-label={`Confirmar recepción de ${j.job_id}`}>
                       {t("plant_close")}
@@ -132,7 +144,7 @@ export function PlantPage(): JSX.Element {
             <div key={j.job_id} className="jobcard">
               <div className="inline" style={{ justifyContent: "space-between", width: "100%", flexWrap: "nowrap" }}>
                 <strong><code>{j.job_id}</code> · {j.property_name}</strong>
-                <StateBadges state={j.state} badges={[]} flash={false} />
+                <StateBadges state={j.state} badges={[]} flash={false} reason={j.dispute_reason} />
               </div>
               <p style={{ margin: "0.15rem 0" }}>
                 {j.plate} · {j.declared_m3 === null ? t("unknown") : `${j.declared_m3.toFixed(1)} m³`}

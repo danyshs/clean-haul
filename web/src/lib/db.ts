@@ -41,8 +41,7 @@ function authHeaders(env: RestEnv): HeadersInit {
 }
 
 function authedUrl(env: RestEnv, path: string): string {
-  const joiner = path.includes("?") ? "&" : "?";
-  return `${env.baseUrl}${path}${joiner}apikey=${encodeURIComponent(env.serviceKey)}`;
+  return `${env.baseUrl}${path}`;
 }
 
 const isoMs = (ms: number): string => new Date(ms).toISOString();
@@ -70,7 +69,10 @@ export function makeRestEventStore(
   resetCanonical(entities: Entity[], jobs: JobRow[], events: AppEvent[]): Promise<void>;
 } {
   async function req(path: string, init?: RequestInit): Promise<unknown> {
-    const res = await fetch(authedUrl(env, path), init);
+    const res = await fetch(authedUrl(env, path), {
+      ...init,
+      headers: { ...authHeaders(env), ...init?.headers },
+    });
     if (!res.ok) {
       const body = await res.text();
       throw new Error(`supabase ${res.status} on ${path}: ${body.slice(0, 300)}`);

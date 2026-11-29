@@ -180,6 +180,9 @@ app.post("/api/events", async (c) => {
       client_ts: b.client_ts as number,
     };
 
+    if (insert.event_type === "plant_ack" && insert.payload.source === "ptar_pin" && insert.payload.pin !== DEMO_PIN) {
+      return err(c, "PIN incorrecto", 403);
+    }
     if (insert.payload.pin !== undefined) {
       insert.payload = { ...insert.payload, pin_ok: insert.payload.pin === DEMO_PIN };
     }
