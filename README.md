@@ -29,7 +29,7 @@ SDG 6.3 (wastewater safely treated).
 ## Repo layout
 
 - `web/` — the app: Hono worker (API + Twilio webhook) with a Preact/Vite/Tailwind
-  frontend. Tests: `bun test` (46). Full gate: `bash check.sh`.
+  frontend. Tests: `bun test` (50). Full gate: `bash check.sh`.
 - `site/` — the static project website.
 
 ## Developing
@@ -45,4 +45,12 @@ Timezone: America/Costa_Rica. Currency: CRC. Locale: es-CR.
 
 Dependencies: Hono, Preact, Tailwind CSS, Cloudflare Workers, Supabase,
 Twilio (WhatsApp sandbox). All data on the live board is fictional sample data.
-License: all rights reserved pending the submission process.
+
+## Contributors, licence, final version
+
+- Contributors: Danysh S — product design, code, testing and pitch (solo build).
+- AI usage disclosure: an AI coding assistant (Claude Code, Anthropic) supported
+  development of parts of the code and site copy; every line was reviewed, tested
+  and accepted by the contributor.
+- Licence: MIT — see `LICENSE`.
+- Final version: 29 Nov 2026, 09:14 CST (UTC-6, America/Costa_Rica).

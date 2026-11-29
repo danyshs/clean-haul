@@ -1,7 +1,7 @@
 
 import { useState } from "preact/hooks";
 import type { JSX } from "preact";
-import { setForceSaveFailure, setInjectedDropoff, setSimulateOffline } from "../lib/api";
+import { replayOnRestore, setForceSaveFailure, setInjectedDropoff, setSimulateOffline } from "../lib/api";
 import { DISPUTE_DROPOFF, PTAR_COORD } from "../config/locality";
 import { useI18n } from "../lib/i18n";
 
@@ -66,7 +66,7 @@ export function DebugBar({ onDone }: { onDone: () => void }): JSX.Element {
           <input
             type="checkbox"
             checked={offline}
-            onChange={(e) => { setOffline(e.currentTarget.checked); setSimulateOffline(e.currentTarget.checked); }}
+            onChange={(e) => { setOffline(e.currentTarget.checked); setSimulateOffline(e.currentTarget.checked); if (!e.currentTarget.checked) replayOnRestore(); }}
             aria-label={t("dbg_offline")}
           />{" "}{t("dbg_offline")}
         </label>

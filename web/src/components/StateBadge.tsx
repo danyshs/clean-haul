@@ -3,11 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 import type { Badge as BadgeKind, DisputeReason, JobState } from "../lib/fsm";
 import type { BoardJob } from "../lib/board";
-
-const DISPUTE_LABEL: Record<DisputeReason, string> = {
-  geofence: "Fuera de la geocerca PTAR",
-  mismatch: "Desajuste de volumen >15%",
-};
+import { useI18n } from "../lib/i18n";
 
 export function useJustChanged(board: BoardJob[]): Set<string> {
   const prev = useRef<Map<string, string>>(new Map());
@@ -81,11 +77,12 @@ export function StateBadges({
   flash?: boolean;
   reason?: DisputeReason | null;
 }): JSX.Element {
+  const { t } = useI18n();
   return (
     <>
       <StateBadge state={state} />
       {reason && state === "Disputed" ? (
-        <span className="badge badge-warn badge-compact">{DISPUTE_LABEL[reason]}</span>
+        <span className="badge badge-warn badge-compact">{t(reason === "geofence" ? "reason_geofence" : "reason_mismatch")}</span>
       ) : null}
       {badges.map((b) => (
         <BadgeChip key={b} badge={b} />

@@ -8,6 +8,10 @@ import {
   type QueuedEvent,
 } from "./offline";
 
+export function replayOnRestore(): void {
+  void replayQueue().catch(() => undefined);
+}
+
 export type { BoardJob } from "./board";
 
 export interface EventInput {
@@ -120,7 +124,9 @@ export async function replayQueue(): Promise<number> {
       client_nonce: ev.client_nonce,
       client_ts: ev.client_ts,
     });
-    if (!res.ok) throw new Error(`replay falló con ${res.status}`);
+    if (res.ok) return;
+    if (res.status === 400 || res.status === 403) return;
+    throw new Error(`replay falló con ${res.status}`);
   });
 }
 

@@ -6,6 +6,7 @@ import {
   currentQueueCount,
   fetchBoard,
   mintNonce,
+  replayOnRestore,
   setSimulateOffline,
   submitEvent,
   type BoardJob,
@@ -68,7 +69,11 @@ export function PlantPage(): JSX.Element {
 
   function submitClose(jobId: string): void {
     const n = Number(received.replace(",", "."));
-    if (!(n > 0) || pin.trim() === "") return;
+    if (!(n > 0) || pin.trim() === "") {
+      setCloseError(t("plant_missing"));
+      return;
+    }
+    setCloseError("");
     void close({
       job_id: jobId,
       payload: { m3: n, pin: pin.trim(), source: "ptar_pin" },
@@ -142,7 +147,7 @@ export function PlantPage(): JSX.Element {
         <div className="lg:hidden stack" style={{ marginTop: "0.75rem" }} aria-label="Trabajos abiertos">
           {matches.map((j) => (
             <div key={j.job_id} className="jobcard">
-              <div className="inline" style={{ justifyContent: "space-between", width: "100%", flexWrap: "nowrap" }}>
+              <div className="inline" style={{ justifyContent: "space-between", width: "100%" }}>
                 <strong><code>{j.job_id}</code> · {j.property_name}</strong>
                 <StateBadges state={j.state} badges={[]} flash={false} reason={j.dispute_reason} />
               </div>
@@ -172,7 +177,7 @@ export function PlantPage(): JSX.Element {
         </div>
         <label className="hascheckbox">
           <input type="checkbox" checked={gridCut}
-            onChange={(e) => { setGridCut(e.currentTarget.checked); setSimulateOffline(e.currentTarget.checked); }}
+            onChange={(e) => { setGridCut(e.currentTarget.checked); setSimulateOffline(e.currentTarget.checked); if (!e.currentTarget.checked) replayOnRestore(); }}
             aria-label="Simular corte eléctrico (cola local)" />
           {" "}{t("plant_gridcut_s")} <small>→ {t("plant_gridcut_s2")}</small>
         </label>

@@ -66,6 +66,9 @@ const ES = {
   plant_m3: "m³ recibidos", plant_pin: "PIN de 4 dígitos",
   plant_close: "Confirmar", plant_retry_close: "la confirmación quedó en pantalla",
   plant_queued: "en cola local",
+  reason_geofence: "Fuera de la geocerca PTAR",
+  reason_mismatch: "Desajuste de volumen >15%",
+  plant_missing: "Falta el volumen recibido o el PIN de recepción.",
   sim_title: "Simulador WhatsApp",
 } as const;
 export type Key = keyof typeof ES;
@@ -129,6 +132,9 @@ const EN: Record<Key, string> = {
   plant_m3: "received m³", plant_pin: "4-digit PIN",
   plant_close: "Confirm", plant_retry_close: "the confirmation stayed on screen",
   plant_queued: "in local queue",
+  reason_geofence: "Outside PTAR geofence",
+  reason_mismatch: "Volume mismatch >15%",
+  plant_missing: "Received volume or reception PIN is missing.",
   sim_title: "WhatsApp simulator",
 };
 
