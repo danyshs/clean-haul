@@ -225,9 +225,10 @@ function timingSafeEqualStr(a: string, b: string): boolean {
   return diff === 0;
 }
 
-async function validSignature(rawBody: string, params: URLSearchParams, header: string | undefined, token: string, env: WorkerEnv): Promise<boolean> {
+async function validSignature(params: URLSearchParams, header: string | undefined, token: string, env: WorkerEnv): Promise<boolean> {
   if (header === undefined) return false;
 
+  // Twilio signs the URL plus sorted key=value params — never the raw body.
   const pairs = [...params.entries()]
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([k, v]) => `${k}${v}`)
@@ -266,7 +267,7 @@ app.post("/api/whatsapp/webhook", async (c) => {
   }
   const rawBody = await c.req.text();
   const params = new URLSearchParams(rawBody);
-  if (!(await validSignature(rawBody, params, c.req.header("X-Twilio-Signature"), token, c.env))) {
+  if (!(await validSignature(params, c.req.header("X-Twilio-Signature"), token, c.env))) {
     return err(c, "firma inválida", 403);
   }
 
