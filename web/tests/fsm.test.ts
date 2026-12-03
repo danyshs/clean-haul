@@ -7,6 +7,7 @@ import {
   STALE_AFTER_MS,
   type AppEvent,
   type EvalResult,
+  type FsmConfig,
   type JobRow,
 } from "../src/lib/fsm";
 import { haversineM } from "../src/lib/geo";
@@ -23,7 +24,7 @@ import {
   scenario6Events,
   cloneScenario,
 } from "../src/config/sampleData";
-import { DISPUTE_DROPOFF, PTAR_COORD, STALE_WARNING_LABEL_ES } from "../src/config/locality";
+import { DISPUTE_DROPOFF, GEOFENCE_RADIUS_M, PTAR_COORD, STALE_WARNING_LABEL_ES } from "../src/config/locality";
 import { appendEvent, InvalidEventError } from "../src/lib/events";
 import { makeMemStore } from "./store";
 
@@ -211,6 +212,30 @@ describe("15% volume boundary", () => {
     const r = evaluate(job("H01"), e, NOW, CFG);
     expect(r.state).toBe("Verified");
     expect(r.badges).toContain("disputed_recovered");
+  });
+});
+
+describe("geofence boundary", () => {
+  // the fence compares strictly (>), so the edge is binary: on the circle is
+  // inside, half a metre past is out. Same shape as the m3 3.825/3.824 pair.
+  const dropoffDistM = haversineM(DISPUTE_DROPOFF, PTAR_COORD);
+  const cfgWithRadius = (radiusM: number): FsmConfig => ({
+    ...CFG,
+    ptarCoord: PTAR_COORD,
+    geofenceRadiusM: radiusM,
+  });
+  test("configured fence is exactly 500 m", () => {
+    expect(GEOFENCE_RADIUS_M).toBe(500);
+  });
+  test("dropoff exactly on the fence is inside (no Disputed)", () => {
+    const r = evaluate(job("H04"), scenario4Events(T0), NOW, cfgWithRadius(dropoffDistM));
+    expect(r.state).toBe("Pendiente de PTAR");
+    expect(r.dispute_reason).toBeUndefined();
+  });
+  test("half a metre outside the fence disputes", () => {
+    const r = evaluate(job("H04"), scenario4Events(T0), NOW, cfgWithRadius(dropoffDistM - 0.5));
+    expect(r.state).toBe("Disputed");
+    expect(r.dispute_reason).toBe("geofence");
   });
 });
 
