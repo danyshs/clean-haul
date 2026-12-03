@@ -298,6 +298,55 @@ describe("event append idempotency", () => {
     expect((await store.listEvents("H05")).length).toBe(0);
   });
 
+  test("null m3 still writes (unknown volume is a feature, not a defect)", async () => {
+    const store = makeMemStore(JOBS);
+    const r = await appendEvent(store, {
+      job_id: "H05",
+      event_type: "picked_up",
+      payload: { m3: null },
+      client_nonce: "n",
+      client_ts: T0,
+    }, NOW, CFG);
+    expect(r.inserted).toBe(true);
+  });
+
+  test("zero and negative m3 never reach the log (negative declared flips the mismatch ratio)", async () => {
+    const store = makeMemStore(JOBS);
+    for (const m3 of [0, -5]) {
+      await expect(appendEvent(store, {
+        job_id: "H05",
+        event_type: "plant_ack",
+        payload: { m3, source: "whatsapp_sandbox" },
+        client_nonce: `n${m3}`,
+        client_ts: T0,
+      }, NOW, CFG)).rejects.toBeInstanceOf(InvalidEventError);
+    }
+    expect((await store.listEvents("H05")).length).toBe(0);
+  });
+
+  test("non-finite m3 (JSON 1e999 parses to Infinity) never reaches the log", async () => {
+    const store = makeMemStore(JOBS);
+    await expect(appendEvent(store, {
+      job_id: "H05",
+      event_type: "picked_up",
+      payload: { m3: Infinity, lat: 10.3021, lng: -85.843 },
+      client_nonce: "inf",
+      client_ts: T0,
+    }, NOW, CFG)).rejects.toBeInstanceOf(InvalidEventError);
+  });
+
+  test("non-finite coords never reach the log (NaN haversine silently passes the geofence)", async () => {
+    const store = makeMemStore(JOBS);
+    await expect(appendEvent(store, {
+      job_id: "H05",
+      event_type: "dropoff_gps",
+      payload: { lat: Infinity, lng: -85.8403 },
+      client_nonce: "inf",
+      client_ts: T0,
+    }, NOW, CFG)).rejects.toBeInstanceOf(InvalidEventError);
+    expect((await store.listEvents("H05")).length).toBe(0);
+  });
+
   test("J-code mint: clone of H01, closes Verified with whatsapp_no_pin", () => {
     const { job: j, events: seedEv } = cloneScenario("H01", JOBS.map((x) => x.job_id), T0);
     expect(j.job_id).toBe("J101");

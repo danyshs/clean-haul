@@ -60,6 +60,23 @@ export async function appendEvent(
   if (insert.client_nonce.length === 0) {
     throw new InvalidEventError("client_nonce vacío");
   }
+
+  // payload is jsonb — no DB constraint can help here. The FSM's ratio and
+  // haversine math must never see m3 <= 0 or non-finite coords: a negative
+  // declared flips the mismatch ratio negative (never disputes) and an
+  // Infinity lat makes haversine NaN (never hits the geofence). Mirrors the
+  // jobs.declared_m3 > 0 check in schema.sql.
+  const m3 = insert.payload.m3;
+  if (m3 !== undefined && m3 !== null &&
+      (typeof m3 !== "number" || !Number.isFinite(m3) || m3 <= 0)) {
+    throw new InvalidEventError("volumen no válido: m3 debe ser > 0 o null");
+  }
+  for (const key of ["lat", "lng"] as const) {
+    const v = insert.payload[key];
+    if (v !== undefined && (typeof v !== "number" || !Number.isFinite(v))) {
+      throw new InvalidEventError(`${key} no válido: se requiere un número finito`);
+    }
+  }
   const key = idempotencyKey(insert.job_id, eventType, insert.client_nonce);
   const inserted = await store.insertIgnore(key, {
     idempotency_key: key,

@@ -29,7 +29,7 @@ SDG 6.3 (wastewater safely treated).
 ## Repo layout
 
 - `web/` — the app: Hono worker (API + Twilio webhook) with a Preact/Vite/Tailwind
-  frontend. Tests: `bun test` (54). Full gate: `bash check.sh`.
+  frontend. Tests: `bun test` (58). Full gate: `bash check.sh`.
 - `site/` — the static project website.
 
 ## Developing
