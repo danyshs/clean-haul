@@ -44,8 +44,9 @@ export function parseCommand(raw: string): ParsedCommand {
       return { kind: "error", reason: "bad_arity", message: "Formato: OK <m3> <trabajo>" };
     }
     const [m3Text, jobId] = rest as [string, string];
-    const m3 = Number(m3Text);
-    if (!/^\d+(\.\d+)?$/.test(m3Text) || !(m3 > 0)) {
+    // es-CR decimal comma arrives in real texts; one separator, either glyph.
+    const m3 = Number(m3Text.replace(",", "."));
+    if (!/^\d+([.,]\d+)?$/.test(m3Text) || !(m3 > 0)) {
       return { kind: "error", reason: "bad_m3", message: "Volumen no válido." };
     }
     if (jobId === undefined || !JOB_ID_RE.test(jobId)) {

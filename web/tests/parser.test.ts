@@ -37,6 +37,9 @@ describe("commands", () => {
   test("OK <m3> <Jxxx> parses — judge-minted codes close fine", () => {
     expect(expectCommand("ok 4.5 J101")).toEqual({ kind: "ok", m3: 4.5, job_id: "J101" });
   });
+  test("OK 4,5 H01 parses — es-CR decimal comma, same value as 4.5", () => {
+    expect(expectCommand("OK 4,5 H01")).toEqual({ kind: "ok", m3: 4.5, job_id: "H01" });
+  });
   test("ESTADO with a job id parses", () => {
     expect(expectCommand("ESTADO H02")).toEqual({ kind: "estado", job_id: "H02" });
   });
@@ -64,6 +67,12 @@ describe("malformed input -> typed errors or help, never a write path", () => {
   });
   test("OK 0 H01 -> bad_m3 (zero is not a volume)", () => {
     expect(expectCommand("OK 0 H01").kind === "error").toBe(true);
+  });
+  test("OK 4,5,5 H01 -> bad_m3 (one separator only)", () => {
+    expect(expectCommand("OK 4,5,5 H01").kind === "error").toBe(true);
+  });
+  test("OK 4.5,3 H01 -> bad_m3 (mixed separators)", () => {
+    expect(expectCommand("OK 4.5,3 H01").kind === "error").toBe(true);
   });
   test("OK 4.5 H9 -> bad_job_id (two-digit H only)", () => {
     expect(expectCommand("OK 4.5 H9").kind === "error").toBe(true);
