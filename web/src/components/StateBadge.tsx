@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 import type { Badge as BadgeKind, DisputeReason, JobState } from "../lib/fsm";
 import type { BoardJob } from "../lib/board";
+import { STALE_WARNING_LABEL_ES } from "../config/locality";
 import { useI18n } from "../lib/i18n";
 
 export function useJustChanged(board: BoardJob[]): Set<string> {
@@ -87,7 +88,7 @@ export function StateBadges({
       {badges.map((b) => (
         <BadgeChip key={b} badge={b} />
       ))}
-      {stale ? <span className="badge badge-warn">Sin llegada PTAR (&gt;12h): No cumple</span> : null}
+      {stale ? <span className="badge badge-warn">{STALE_WARNING_LABEL_ES}</span> : null}
       { }
       {flash ? <span className="just-changed">cambió / just changed</span> : null}
     </>
