@@ -16,7 +16,7 @@ Two-party chain-of-custody records for septic hauling in Tamarindo, Costa Rica (
 
 ## Repo layout
 
-- `web/`: Hono worker (API + Twilio webhook) with a Preact/Vite/Tailwind frontend. Tests: `bun test` (66). Full gate: `bash check.sh`.
+- `web/`: Hono worker (API + Twilio webhook) with a Preact/Vite/Tailwind frontend. Tests: `bun test` (69). Full gate: `bash check.sh`.
 - `site/`: static project website.
 
 ## Developing

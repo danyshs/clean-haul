@@ -1,6 +1,21 @@
 
 const CACHE = "cleanhaul-shell-v2";
 const PAGES = ["/", "/driver", "/plant", "/property"];
+// hashed bundles pile up across deploys; without a cap the cache grows
+// forever. Only the count matters here — whichever entries keys() drops,
+// the bound still holds.
+const MAX_CACHED = 40;
+
+function putBounded(cache, request, response) {
+  return cache.put(request, response).then(function () {
+    return cache.keys().then(function (keys) {
+      const excess = keys.length - MAX_CACHED;
+      const deletions = [];
+      for (let i = 0; i < excess; i += 1) deletions.push(cache.delete(keys[i]));
+      return Promise.all(deletions);
+    });
+  });
+}
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PAGES)));
@@ -25,7 +40,7 @@ self.addEventListener("fetch", (e) => {
       fetch(e.request)
         .then((res) => {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
+          caches.open(CACHE).then((c) => putBounded(c, e.request, copy));
           return res;
         })
         .catch(() => caches.match(e.request)),
@@ -38,7 +53,7 @@ self.addEventListener("fetch", (e) => {
         hit ??
         fetch(e.request).then((res) => {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
+          caches.open(CACHE).then((c) => putBounded(c, e.request, copy));
           return res;
         }),
     ),
