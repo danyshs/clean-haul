@@ -28,6 +28,14 @@ function err(c: { json: (body: unknown, status: number) => Response }, msg: stri
   return c.json({ error: msg }, status);
 }
 
+// 500s must not carry internals: String(e) can embed supabase paths and
+// slices of upstream response bodies, and this API is public. The detail
+// stays in the worker log (wrangler tail), the client gets a flat line.
+function errInternal(c: { json: (body: unknown, status: number) => Response }, e: unknown, msg: string): Response {
+  console.error("worker error:", e);
+  return err(c, msg, 500);
+}
+
 const SEED_JOB: Record<number, string> = {
   1: "H01",
   2: "H01",
@@ -92,7 +100,7 @@ app.get("/api/jobs", async (c) => {
       }));
     return c.json({ job: view, events: jobEvents });
   } catch (e) {
-    return err(c, `error del servidor: ${String(e)}`, 500);
+    return errInternal(c, e, "error interno del servidor");
   }
 });
 
@@ -148,7 +156,7 @@ app.post("/api/jobs", async (c) => {
     });
     return c.json({ job_id: jobId }, 201);
   } catch (e) {
-    return err(c, `error del servidor: ${String(e)}`, 500);
+    return errInternal(c, e, "error interno del servidor");
   }
 });
 
@@ -192,7 +200,7 @@ app.post("/api/events", async (c) => {
     if (e instanceof InvalidEventError) {
       return err(c, e.message, 400);
     }
-    return err(c, `error del servidor: ${String(e)}`, 500);
+    return errInternal(c, e, "error interno del servidor");
   }
 });
 
@@ -331,7 +339,7 @@ app.post("/api/debug", async (c) => {
       }
       return c.json({ ok: true, job_id: job.job_id, scenario });
     } catch (e) {
-      return err(c, `no se pudo acuñar: ${String(e)}`, 500);
+      return errInternal(c, e, "no se pudo acuñar");
     }
   }
 
@@ -352,7 +360,7 @@ app.post("/api/debug", async (c) => {
       });
       return c.json({ ok: true, job_id: job.job_id });
     } catch (e) {
-      return err(c, `no se pudo acuñar: ${String(e)}`, 500);
+      return errInternal(c, e, "no se pudo acuñar");
     }
   }
 
@@ -363,7 +371,7 @@ app.post("/api/debug", async (c) => {
       const outcome = await executeCommand(b.body, store, now);
       return c.json({ ok: true, reply: outcome.reply });
     } catch (e) {
-      return err(c, `simulador falló: ${String(e)}`, 500);
+      return errInternal(c, e, "simulador falló");
     }
   }
 
