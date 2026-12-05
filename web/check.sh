@@ -11,7 +11,10 @@ if [ "$src_files" -lt 10 ]; then
   exit 1
 fi
 
-tsc_out="$(bunx tsc --noEmit 2>&1)"
+# run the pinned local binaries, never bunx: a bunx resolution can fall back
+# to fetching an unrelated same-named package from npm (seen with "tsc"),
+# and a gate must not depend on registry resolution.
+tsc_out="$(./node_modules/.bin/tsc --noEmit 2>&1)"
 if [ -n "$tsc_out" ]; then
   red "gate: FAIL — typecheck output must be empty:"
   printf '%s\n' "$tsc_out"
@@ -83,7 +86,7 @@ if [ "$emitted" -lt 3 ]; then
 fi
 grn "gate: vite build clean (dist: $emitted entries)"
 
-wrangler_out="$(bunx wrangler deploy --dry-run --outdir=dist-worker 2>&1)"
+wrangler_out="$(./node_modules/.bin/wrangler deploy --dry-run --outdir=dist-worker 2>&1)"
 if ! printf '%s' "$wrangler_out" | grep -q 'Total Upload'; then
   red "gate: FAIL — wrangler dry-run never bundled the worker:"
   printf '%s\n' "$wrangler_out" | tail -n 20
