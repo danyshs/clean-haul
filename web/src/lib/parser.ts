@@ -30,7 +30,15 @@ export function parseCommand(raw: string): ParsedCommand {
   const [cmd, ...rest] = tokens;
   if (cmd === undefined) return { kind: "help" };
 
-  if (cmd === "SOLICITAR") {
+  // Short aliases resolve to the canonical command here and nowhere else:
+  // downstream branches, errors and defaults are shared verbatim with the
+  // formal grammar.
+  const canon =
+    cmd === "PEDIR" ? "SOLICITAR"
+    : cmd === "VER" ? "ESTADO"
+    : cmd;
+
+  if (canon === "SOLICITAR") {
     if (rest.length === 0) return { kind: "solicitar", clone_from: SOLICITAR_DEFAULT_SEED };
     const seed = rest[0];
     if (rest.length !== 1 || seed === undefined || !JOB_ID_RE.test(seed)) {
@@ -39,7 +47,7 @@ export function parseCommand(raw: string): ParsedCommand {
     return { kind: "solicitar", clone_from: seed };
   }
 
-  if (cmd === "OK") {
+  if (canon === "OK") {
     if (rest.length !== 2) {
       return { kind: "error", reason: "bad_arity", message: "Formato: OK <m3> <trabajo>" };
     }
@@ -55,7 +63,7 @@ export function parseCommand(raw: string): ParsedCommand {
     return { kind: "ok", m3, job_id: jobId };
   }
 
-  if (cmd === "ESTADO") {
+  if (canon === "ESTADO") {
     if (rest.length !== 1) {
       return { kind: "error", reason: "bad_arity", message: "Formato: ESTADO <trabajo>" };
     }
@@ -74,7 +82,7 @@ export function solicitReply(jobId: string): string {
 }
 
 export function helpReply(): string {
-  return "Comandos: SOLICITAR [trabajo] | OK <m3> <trabajo> | ESTADO <trabajo>";
+  return "Comandos: PEDIR/SOLICITAR [trabajo] | OK <m3> <trabajo> | VER/ESTADO <trabajo>";
 }
 
 export const replyForPinHint = `PIN demo en pantalla: ${DEMO_PIN}`;

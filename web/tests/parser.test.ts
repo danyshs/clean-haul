@@ -88,17 +88,49 @@ describe("malformed input -> typed errors or help, never a write path", () => {
   });
 });
 
+// Short aliases (approved spec, docs/designs/design-trucker-language.md): they
+// must hit the canonical branches verbatim — same defaults, same errors — and
+// must NOT widen the match: a prefixed token stays unknown and falls to help.
+describe("short aliases", () => {
+  test("PEDIR alone -> solicit with the default seed", () => {
+    expect(expectCommand("PEDIR")).toEqual({ kind: "solicitar", clone_from: "H01" });
+  });
+  test("pedir H02 (lowercase) -> solicit the named seed", () => {
+    expect(expectCommand("pedir H02")).toEqual({ kind: "solicitar", clone_from: "H02" });
+  });
+  test("PEDIR X99 -> bad_job_id (same error as SOLICITAR X99)", () => {
+    expect(expectCommand("PEDIR X99")).toEqual({ kind: "error", reason: "bad_job_id", message: "Trabajo no válido." });
+  });
+  test("VER J101 -> estado the named job", () => {
+    expect(expectCommand("VER J101")).toEqual({ kind: "estado", job_id: "J101" });
+  });
+  test("VER with no id -> bad_arity, identical to ESTADO's", () => {
+    expect(expectCommand("VER")).toEqual({ kind: "error", reason: "bad_arity", message: "Formato: ESTADO <trabajo>" });
+  });
+  test("PÍDER -> help (accent strip makes it PIDER, an unknown token)", () => {
+    expect(expectCommand("PÍDER")).toEqual({ kind: "help" });
+  });
+  test("PIDE -> help (typo fall-through; no fuzzy matching)", () => {
+    expect(expectCommand("PIDE")).toEqual({ kind: "help" });
+  });
+  test("PEDIRH01 -> help (an alias prefix must not widen the match)", () => {
+    expect(expectCommand("PEDIRH01")).toEqual({ kind: "help" });
+  });
+  test("VERDAD J101 -> help (an alias prefix must not widen the match)", () => {
+    expect(expectCommand("VERDAD J101")).toEqual({ kind: "help" });
+  });
+});
+
 describe("reply text", () => {
   test("the SOLICITAR reply matches the pinned template", () => {
     expect(solicitReply("J101")).toBe(
       "Trabajo J101 creado. Para confirmar en planta envía: OK 4.5 J101",
     );
   });
-  test("help lists exactly the three commands", () => {
-    const h = helpReply();
-    expect(h).toContain("SOLICITAR");
-    expect(h).toContain("OK <m3> <trabajo>");
-    expect(h).toContain("ESTADO <trabajo>");
+  test("help reply names the short forms first, exact pin (a trucker decodes this line)", () => {
+    expect(helpReply()).toBe(
+      "Comandos: PEDIR/SOLICITAR [trabajo] | OK <m3> <trabajo> | VER/ESTADO <trabajo>",
+    );
   });
 });
 

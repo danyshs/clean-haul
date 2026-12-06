@@ -4,7 +4,7 @@ Two-party chain-of-custody records for septic hauling in Tamarindo, Costa Rica (
 
 ## Live
 
-- **App (phone-first PWA):** https://cleanhaul.tech (public board, driver, plant, and property views; WhatsApp commands `SOLICITAR / OK / ESTADO`). Fallback: https://clean-haul.danysh-3197.workers.dev
+- **App (phone-first PWA):** https://cleanhaul.tech (public board, driver, plant, and property views; WhatsApp commands `SOLICITAR/PEDIR, OK, ESTADO/VER`). Fallback: https://clean-haul.danysh-3197.workers.dev
 - **Project website (bilingual ES/EN):** https://www.cleanhaul.tech (project background, sourced evidence table, test logs, data dictionary, commercial hypotheses with refutation criteria, and safety boundaries). Fallback: https://clean-haul-site.danysh-3197.workers.dev
 
 ## How it works
@@ -16,7 +16,7 @@ Two-party chain-of-custody records for septic hauling in Tamarindo, Costa Rica (
 
 ## Repo layout
 
-- `web/`: Hono worker (API + Twilio webhook) with a Preact/Vite/Tailwind frontend. Tests: `bun test` (77). Full gate: `bash check.sh`.
+- `web/`: Hono worker (API + Twilio webhook) with a Preact/Vite/Tailwind frontend. Tests: `bun test` (86). Full gate: `bash check.sh`.
 - `site/`: static project website.
 
 ## Developing
