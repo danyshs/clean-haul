@@ -1,6 +1,6 @@
 
 import type { JSX } from "preact";
-import { usePolling } from "../hooks/usePolling";
+import { pollView, usePolling } from "../hooks/usePolling";
 import { fetchBoard } from "../lib/api";
 import { StateBadges, BadgeChip, useJustChanged } from "../components/StateBadge";
 import { DebugBar } from "../components/DebugBar";
@@ -83,6 +83,7 @@ function BoardTable({ jobs, fresh }: { jobs: BoardJob[]; fresh: Set<string> }): 
 
 export function BoardPage(): JSX.Element {
   const { data, error } = usePolling(fetchBoard, 5000);
+  const view = pollView(data, error);
   const jobs = data ?? [];
   const canonical = jobs.filter((j) => j.job_id.startsWith("H"));
   const live = jobs.filter((j) => j.job_id.startsWith("J"));
@@ -103,13 +104,19 @@ export function BoardPage(): JSX.Element {
         </details>
         <DebugBar onDone={() => undefined} />
       </div>
-      <BoardTable jobs={canonical} fresh={fresh} />
+      {/* a dead fetch is not an empty board: only show the empty-state when
+          the API actually answered */}
+      {view.state === "down_never" ? (
+        <p className="badge badge-warn" role="alert">{t("conn_lost")}</p>
+      ) : (
+        <BoardTable jobs={canonical} fresh={fresh} />
+      )}
       {live.length > 0 ? (
         <p className="jlist">
           {t("board_live")} {live.map((j) => j.job_id).join(", ")}
         </p>
       ) : null}
-      {error ? <p className="badge badge-warn" role="alert">{error}</p> : null}
+      {view.state === "down_stale" ? <p className="badge badge-warn" role="alert">{t("conn_lost_stale")}</p> : null}
     </>
   );
 }

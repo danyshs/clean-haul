@@ -1,7 +1,7 @@
 
 import { useMemo, useState } from "preact/hooks";
 import type { JSX } from "preact";
-import { usePolling } from "../hooks/usePolling";
+import { pollView, usePolling } from "../hooks/usePolling";
 import {
   currentQueueCount,
   fetchBoard,
@@ -24,7 +24,8 @@ interface CloseDraft {
 }
 
 export function PlantPage(): JSX.Element {
-  const { data: board } = usePolling(fetchBoard, 5000);
+  const { data: board, error: boardErr } = usePolling(fetchBoard, 5000);
+  const view = pollView(board, boardErr);
   const { data: queued } = usePolling(currentQueueCount, 3000);
   const open = useMemo(
     () => (board ?? []).filter((j) => j.state === "Requested" || j.state === "Pendiente de PTAR"),
@@ -102,6 +103,9 @@ export function PlantPage(): JSX.Element {
           {t("plant_gridcut")}
         </p>
       ) : null}
+      {/* a dead fetch is not "no open jobs" — say the connection is down */}
+      {view.state === "down_never" ? <p className="badge badge-warn" role="alert">{t("conn_lost")}</p> : null}
+      {view.state === "down_stale" ? <p className="badge badge-warn" role="alert">{t("conn_lost_stale")}</p> : null}
       {(queued ?? 0) > 0 ? <p className="badge badge-note">{queued} {t("plant_queued")}</p> : null}
       {pending !== null ? (
         <SaveRetry message={t("plant_retry_close")} onRetry={() => void close(pending)} />

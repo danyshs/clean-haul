@@ -7,6 +7,19 @@ export interface PollState<T> {
   refresh: () => void;
 }
 
+// A failed poll must never read as "no data": the board's empty-state and the
+// plant table are only honest when the API actually answered. Pages switch on
+// this; the raw exception stays in `error` for the console, never the screen.
+export type PollView =
+  | { state: "server" }
+  | { state: "down_never" }
+  | { state: "down_stale" };
+
+export function pollView<T>(data: T | null, error: string | null): PollView {
+  if (error === null) return { state: "server" };
+  return data === null ? { state: "down_never" } : { state: "down_stale" };
+}
+
 export function usePolling<T>(
   fetcher: () => Promise<T>,
   intervalMs: number,

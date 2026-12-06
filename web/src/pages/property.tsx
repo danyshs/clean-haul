@@ -1,7 +1,7 @@
 
 import { useMemo, useState } from "preact/hooks";
 import type { JSX } from "preact";
-import { usePolling } from "../hooks/usePolling";
+import { pollView, usePolling } from "../hooks/usePolling";
 import { fetchBoard } from "../lib/api";
 import { StateBadges, useJustChanged } from "../components/StateBadge";
 import { ENTITIES } from "../config/sampleData";
@@ -23,7 +23,8 @@ function download(name: string, content: string, type: string): void {
 }
 
 export function PropertyPage(): JSX.Element {
-  const { data: board } = usePolling(fetchBoard, 5000);
+  const { data: board, error: boardErr } = usePolling(fetchBoard, 5000);
+  const view = pollView(board, boardErr);
   const tripsFresh = useJustChanged(board ?? []);
   const properties = useMemo(() => ENTITIES.filter((e) => e.kind === "property"), []);
   const haulers = useMemo(() => ENTITIES.filter((e) => e.kind === "hauler"), []);
@@ -65,6 +66,9 @@ export function PropertyPage(): JSX.Element {
         <br />
         <small>{t("prop_note")}</small>
       </p>
+      {/* a dead fetch is not an empty bitácora — say the connection is down */}
+      {view.state === "down_never" ? <p className="badge badge-warn" role="alert">{t("conn_lost")}</p> : null}
+      {view.state === "down_stale" ? <p className="badge badge-warn" role="alert">{t("conn_lost_stale")}</p> : null}
 
       <div className="panel noprint">
         <h2 style={{ marginTop: 0 }}>{t("prop_request")}</h2>
