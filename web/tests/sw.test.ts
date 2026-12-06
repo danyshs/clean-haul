@@ -3,13 +3,21 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 // Drive the real public/sw.js: stub enough of the ServiceWorkerGlobalScope,
 // then fire captured fetch events at a fake Cache. Requests are plain
 // objects — the handler only reads .url and .mode.
-type FetchHandler = (e: { request: { url: string; mode: string }; respondWith: (p: Promise<Response>) => void }) => void;
+type FetchHandler = (e: { request?: { url: string; mode: string }; respondWith?: (p: Promise<Response>) => void; waitUntil?: (p: Promise<unknown>) => void }) => void;
 const handlers: Record<string, FetchHandler> = {};
 
 const stored = new Map<string, Response>();
 const fakeCache = {
   put: async (req: { url: string }, res: Response): Promise<void> => {
-    stored.set(new URL(req.url).pathname, res);
+    stored.set(new URL(req.url, "https://app.test").pathname, res);
+  },
+  // add/addAll mirror the real API: fetch, then cache (install-time use).
+  add: async (url: string): Promise<void> => {
+    const res = await globalThis.fetch(url);
+    await fakeCache.put({ url }, res);
+  },
+  addAll: async (urls: string[]): Promise<void> => {
+    await Promise.all(urls.map((u) => fakeCache.add(u)));
   },
   keys: async (): Promise<string[]> => [...stored.keys()],
   delete: async (k: string): Promise<boolean> => stored.delete(k),
@@ -59,6 +67,36 @@ function fire(url: string, mode: string): Fired {
 async function settle(): Promise<void> {
   await new Promise((r) => setTimeout(r, 10));
 }
+
+describe("service worker install", () => {
+  test("pre-caches the shell's hashed assets read from the served HTML", async () => {
+    // First visit: page assets load before the worker controls the page,
+    // so they can only be cached at install time, from the HTML's own
+    // asset URLs. Observed live otherwise: offline right after visit 1
+    // rendered the cached shell with no JavaScript (drill, 2026-12-05).
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      const u = String(url);
+      if (u === "https://app.test/" || u === "/") {
+        return new Response(
+          '<html><head><link rel="stylesheet" href="/app.css">' +
+          '<script type="module" src="/assets/index-abc123.js"></script></head></html>',
+          { status: 200 },
+        );
+      }
+      return new Response("ok", { status: 200 });
+    }) as unknown as typeof fetch;
+
+    (handlers["install"] as (e: { waitUntil: (p: Promise<unknown>) => void }) => void)({
+      waitUntil: (p: Promise<unknown>) => { void p; },
+    });
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(stored.has("/")).toBe(true); // from addAll(PAGES)
+    expect(stored.has("/driver")).toBe(true);
+    expect(stored.has("/app.css")).toBe(true);
+    expect(stored.has("/assets/index-abc123.js")).toBe(true);
+  });
+});
 
 describe("service worker cache bounds", () => {
   test("navigations cache their page response", async () => {

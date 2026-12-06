@@ -17,8 +17,26 @@ function putBounded(cache, request, response) {
   });
 }
 
+// Pre-cache the pages plus the shell's own assets: a first visit loads the
+// bundle before the worker controls the page, so without this a grid cut
+// right after visit 1 serves the cached HTML with no JavaScript to run it.
+// The hashed filenames are read from the deployed HTML itself — no edit to
+// this file on each deploy. Best-effort per asset: install must not die
+// because one referenced file 404'd mid-deploy.
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PAGES)));
+  e.waitUntil(
+    caches.open(CACHE).then((c) => c.addAll(PAGES).then(() =>
+      fetch("/").then((res) => res.text()).then((html) => {
+        const urls = [];
+        const attrRe = /(?:src|href)="(\/[^"]+)"/g;
+        let m;
+        while ((m = attrRe.exec(html)) !== null && urls.length < 32) {
+          urls.push(m[1]);
+        }
+        return Promise.all(urls.map((u) => c.add(u).catch(() => undefined)));
+      })
+    ))
+  );
   self.skipWaiting();
 });
 
