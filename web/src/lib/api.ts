@@ -136,6 +136,18 @@ if (typeof window !== "undefined") {
   });
 }
 
+// A page OPENED while already online never sees the `online` transition, so
+// events queued on a dead line would strand until the next offline→online
+// flip (observed live on the deployed app during the rehearsal drill).
+// entry-client calls this once per page load; the drain is a no-op on an
+// empty queue.
+export function drainQueueOnOpen(
+  flush: () => Promise<number> = replayQueue,
+  isOnline: () => boolean = (): boolean => typeof navigator !== "undefined" && navigator.onLine,
+): void {
+  if (isOnline()) void flush().catch(() => undefined);
+}
+
 export async function currentQueueCount(): Promise<number> {
   return queueCount();
 }
