@@ -15,7 +15,7 @@ concurrency:
 jobs:
   check:
     # web/check.sh is the same gate as locally: typecheck, tests, tailwind and vite builds,
-    # wrangler dry-run. The pitch-runbook check skips itself when the local folder is absent.
+    # and wrangler dry-runs for both the app worker and the static project site.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

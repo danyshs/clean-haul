@@ -2,12 +2,16 @@
   "name": "clean-haul-web",
   "private": true,
   "scripts": {
+    "dev": "bun run build && wrangler dev",
+    "dev:ui": "vite",
     "build:css": "tailwindcss -i src/styles.css -o public/app.css",
     "build:ui": "vite build",
     "build": "bun run build:css && bun run build:ui",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "deploy": "wrangler deploy"
+    "check": "sh check.sh",
+    "deploy": "wrangler deploy",
+    "deploy:site": "wrangler deploy -c ../site/wrangler.jsonc"
   },
   "dependencies": {
     "hono": "^4.9.0",
