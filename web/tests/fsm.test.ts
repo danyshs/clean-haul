@@ -3,6 +3,7 @@ import {
   countArrivals,
   evaluate,
   lastPickedTs,
+  lastValidAckTs,
   staleWarning,
   STALE_AFTER_MS,
   type AppEvent,
@@ -13,6 +14,7 @@ import {
 import { haversineM } from "../src/lib/geo";
 import {
   DEVICE_GPS_WATERLOO,
+  ENTITIES,
   defaultFsmConfig,
   makeCanonicalJobs,
   scenario1Events,
@@ -46,6 +48,12 @@ describe("geo pins", () => {
     const d = haversineM(DISPUTE_DROPOFF, PTAR_COORD);
     expect(d).toBeGreaterThan(12000);
     expect(d).toBeLessThan(12800);
+  });
+
+  test("antipodal coordinates clamp cleanly without NaN", () => {
+    const d = haversineM({ lat: 0, lng: 0 }, { lat: 0, lng: 180 });
+    expect(Number.isFinite(d)).toBe(true);
+    expect(d).toBeGreaterThan(20_000_000);
   });
 });
 
@@ -311,7 +319,7 @@ describe("event append idempotency", () => {
 
   test("bad event_type -> typed error, no write", async () => {
     const store = makeMemStore(JOBS);
-    expect(
+    await expect(
       appendEvent(store, {
         job_id: "H05",
         event_type: "requested",
@@ -320,6 +328,36 @@ describe("event append idempotency", () => {
         client_ts: T0,
       }, NOW, CFG),
     ).rejects.toBeInstanceOf(InvalidEventError);
+    expect((await store.listEvents("H05")).length).toBe(0);
+  });
+
+  test("unknown job_id rejects BEFORE inserting (no orphan event, no FK crash)", async () => {
+    const store = makeMemStore(JOBS);
+    await expect(
+      appendEvent(store, {
+        job_id: "H99",
+        event_type: "picked_up",
+        payload: { m3: 4.5 },
+        client_nonce: "ghost",
+        client_ts: T0,
+      }, NOW, CFG),
+    ).rejects.toBeInstanceOf(InvalidEventError);
+    expect((await store.listEvents("H99")).length).toBe(0);
+  });
+
+  test("out-of-range client_ts rejects before writing", async () => {
+    const store = makeMemStore(JOBS);
+    for (const badTs of [Number.NaN, Infinity, 1e20]) {
+      await expect(
+        appendEvent(store, {
+          job_id: "H05",
+          event_type: "picked_up",
+          payload: { m3: 4.5 },
+          client_nonce: `ts-${String(badTs)}`,
+          client_ts: badTs,
+        }, NOW, CFG),
+      ).rejects.toBeInstanceOf(InvalidEventError);
+    }
     expect((await store.listEvents("H05")).length).toBe(0);
   });
 
@@ -372,9 +410,10 @@ describe("event append idempotency", () => {
     expect((await store.listEvents("H05")).length).toBe(0);
   });
 
-  test("J-code mint: clone of H01, closes Verified with whatsapp_no_pin", () => {
+  test("J-code mint: clone of H01 keeps only scenario 1 events and closes Verified with whatsapp_no_pin", () => {
     const { job: j, events: seedEv } = cloneScenario("H01", JOBS.map((x) => x.job_id), T0);
     expect(j.job_id).toBe("J101");
+    expect(seedEv.length).toBe(scenario1Events(T0).length);
     const closedBySandbox: AppEvent[] = [
       ...seedEv,
       {
@@ -392,20 +431,40 @@ describe("event append idempotency", () => {
 
     expect(ev("H01", scenario1Events(T0)).state).toBe("Verified");
   });
+
+  test("lastPickedTs and lastValidAckTs are order-independent and skip bad-PIN acks", () => {
+    const events: AppEvent[] = [
+      { idempotency_key: "1", job_id: "H01", event_type: "picked_up", payload: { m3: 4.5 }, client_ts: T0, server_ts: T0 + 5000 },
+      { idempotency_key: "2", job_id: "H01", event_type: "picked_up", payload: { m3: 4.5 }, client_ts: T0, server_ts: T0 + 1000 },
+      { idempotency_key: "3", job_id: "H01", event_type: "plant_ack", payload: { m3: 4.4, source: "ptar_pin", pin_ok: false }, client_ts: T0, server_ts: T0 + 9000 },
+      { idempotency_key: "4", job_id: "H01", event_type: "plant_ack", payload: { m3: 4.4, source: "ptar_pin", pin_ok: true }, client_ts: T0, server_ts: T0 + 7000 },
+    ];
+    expect(lastPickedTs(events)).toBe(T0 + 5000);
+    expect(lastValidAckTs(events)).toBe(T0 + 7000);
+  });
 });
 
 describe("zero-PII shape checks", () => {
   const everything = JSON.stringify({
     JOBS,
-    entitiesHint: "sampleData entities",
-    scenarios: [1, 2, 3, 4, 4.5, 5, 6].map((n) => {
-      const f = [scenario1Events, scenario2Events, scenario3Events, scenario4Events, scenario4RecoveredEvents, scenario5Events, scenario6Events];
-      const i = Math.floor(n);
-      return f[i]!(T0);
-    }),
+    ENTITIES,
+    scenarios: [
+      scenario1Events(T0),
+      scenario2Events(T0),
+      scenario3Events(T0),
+      scenario4Events(T0),
+      scenario4RecoveredEvents(T0),
+      scenario5Events(T0),
+      scenario6Events(T0),
+    ],
   });
-  test("no raw phone-number-like strings anywhere", () => {
-    expect(/^\+?\d[\d\s-]{6,}/.test(everything)).toBe(false);
+  // Unanchored string-value match: must trip on any embedded phone string, not only position 0.
+  const PHONE_IN_JSON = /"\+?\d[\d\s-]{6,}"/;
+  test("phone-number detector actually trips on a real phone string", () => {
+    expect(PHONE_IN_JSON.test('{"phone":"+506 8888-1234"}')).toBe(true);
+  });
+  test("no raw phone-number-like strings anywhere in jobs, entities, or scenarios", () => {
+    expect(PHONE_IN_JSON.test(everything)).toBe(false);
   });
   test("no `From` field in any serialized event or job", () => {
     expect(everything).not.toContain('"From"');

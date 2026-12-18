@@ -144,6 +144,6 @@ describe("zero-PII shape", () => {
     ]);
     expect(serialized).not.toContain('"from"');
     expect(serialized).not.toContain('"From"');
-    expect(/^\+?\d[\d\s-]{6,}/.test(serialized)).toBe(false);
+    expect(/"\+?\d[\d\s-]{6,}"/.test(serialized)).toBe(false);
   });
 });

@@ -118,7 +118,7 @@ app.post("/api/jobs", async (c) => {
     typeof b.hauler_id === "string" &&
     typeof b.ptar_id === "string" &&
     (declared === undefined || declared === null ||
-      (typeof declared === "number" && declared > 0));
+      (typeof declared === "number" && Number.isFinite(declared) && declared > 0));
   if (!valid) return err(c, "datos del formulario no válidos", 400);
 
   let env: ReturnType<typeof readSupabaseEnv>;
@@ -173,26 +173,42 @@ app.post("/api/events", async (c) => {
     typeof b.event_type === "string" &&
     typeof b.client_nonce === "string" &&
     typeof b.client_ts === "number" &&
-    b.payload !== undefined &&
-    b.payload !== null;
+    Number.isFinite(b.client_ts) &&
+    Math.abs(b.client_ts) <= 8.64e15 &&
+    typeof b.payload === "object" &&
+    b.payload !== null &&
+    !Array.isArray(b.payload);
   if (!shapeOk) return err(c, "campos de evento no válidos", 400);
 
+  let env: ReturnType<typeof readSupabaseEnv>;
   try {
-    const env = readSupabaseEnv(c.env);
+    env = readSupabaseEnv(c.env);
+  } catch {
+    return err(c, "base de datos no configurada", 503);
+  }
+
+  try {
     const store = makeRestEventStore({ baseUrl: `${env.url}/rest/v1`, serviceKey: env.serviceKey });
+    const rawPayload = b.payload as EventInsert["payload"];
     const insert: EventInsert = {
       job_id: b.job_id as string,
       event_type: b.event_type as string,
-      payload: b.payload as EventInsert["payload"],
+      payload: rawPayload,
       client_nonce: b.client_nonce as string,
       client_ts: b.client_ts as number,
     };
 
-    if (insert.event_type === "plant_ack" && insert.payload.source === "ptar_pin" && insert.payload.pin !== DEMO_PIN) {
-      return err(c, "PIN incorrecto", 403);
-    }
-    if (insert.payload.pin !== undefined) {
-      insert.payload = { ...insert.payload, pin_ok: insert.payload.pin === DEMO_PIN };
+    // Public API closures always go through the gate PIN check; WhatsApp closes
+    // enter via the signed webhook -> commands.ts directly, never this endpoint.
+    if (insert.event_type === "plant_ack") {
+      if (rawPayload.source !== "ptar_pin" || rawPayload.pin !== DEMO_PIN) {
+        return err(c, "PIN incorrecto", 403);
+      }
+      const { pin: _pin, ...rest } = rawPayload;
+      insert.payload = { ...rest, pin_ok: true };
+    } else if (rawPayload.pin !== undefined) {
+      const { pin: _pin, ...rest } = rawPayload;
+      insert.payload = rest;
     }
     const { inserted, state } = await appendEvent(store, insert, Date.now(), defaultFsmConfig());
     return c.json({ inserted, state: state.state, badges: state.badges });
@@ -238,7 +254,7 @@ async function validSignature(params: URLSearchParams, header: string | undefine
 
   // Twilio signs the URL plus sorted key=value params — never the raw body.
   const pairs = [...params.entries()]
-    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([k, v]) => `${k}${v}`)
     .join("");
   return timingSafeEqualStr(await hmacSha1Base64(token, webhookUrl(env) + pairs), header);
@@ -273,6 +289,9 @@ app.post("/api/whatsapp/webhook", async (c) => {
   if (!token) {
     return err(c, "webhook sin token — no firmable", 503);
   }
+  if (!c.env.APP_PUBLIC_URL) {
+    return err(c, "webhook sin URL pública — no firmable", 503);
+  }
   const rawBody = await c.req.text();
   const params = new URLSearchParams(rawBody);
   if (!(await validSignature(params, c.req.header("X-Twilio-Signature"), token, c.env))) {
@@ -289,10 +308,19 @@ app.post("/api/whatsapp/webhook", async (c) => {
     const env = readSupabaseEnv(c.env);
     const store = makeRestEventStore({ baseUrl: `${env.url}/rest/v1`, serviceKey: env.serviceKey });
     const outcome = await executeCommand(body, store, Date.now());
-    if (outcome.job_id !== null && accountSid !== "" && fromPhone !== "" && toPhone !== "") {
-      c.executionCtx.waitUntil(
-        sendTemplateAck(c, accountSid, fromPhone, toPhone, outcome.job_id).catch(() => {}),
-      );
+    if (
+      outcome.job_id !== null &&
+      c.env.TWILIO_TEMPLATE_SID &&
+      accountSid !== "" &&
+      fromPhone !== "" &&
+      toPhone !== ""
+    ) {
+      const ack = sendTemplateAck(c, accountSid, fromPhone, toPhone, outcome.job_id).catch(() => {});
+      try {
+        c.executionCtx.waitUntil(ack);
+      } catch {
+        // Test requests run without a Cloudflare ExecutionContext.
+      }
     }
     return twiml(c, outcome.reply);
   } catch {
@@ -322,8 +350,12 @@ app.post("/api/debug", async (c) => {
   const now = Date.now();
 
   if (action === "reset") {
-    await store.resetCanonical(ENTITIES, makeCanonicalJobs(now), canonicalEvents(now));
-    return c.json({ ok: true, reset: true });
+    try {
+      await store.resetCanonical(ENTITIES, makeCanonicalJobs(now), canonicalEvents(now));
+      return c.json({ ok: true, reset: true });
+    } catch (e) {
+      return errInternal(c, e, "no se pudo restaurar");
+    }
   }
 
   if (action === "mint_scenario") {
@@ -377,6 +409,8 @@ app.post("/api/debug", async (c) => {
 
   return err(c, "acción desconocida", 400);
 });
+
+app.all("/api/*", (c) => err(c, "ruta no encontrada", 404));
 
 app.all("*", (c) => {
   const assets = (c.env as { ASSETS?: { fetch: (r: Request) => Promise<Response> } }).ASSETS;

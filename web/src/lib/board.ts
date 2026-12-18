@@ -3,6 +3,7 @@ import {
   countArrivals,
   evaluate,
   lastPickedTs,
+  lastValidAckTs,
   staleWarning,
   type AppEvent,
   type Badge,
@@ -28,6 +29,7 @@ export interface BoardJob {
   stale_warning: boolean;
   created_at: number;
   picked_at: number | null;
+  received_at: number | null;
   last_event_at: number | null;
 }
 
@@ -69,6 +71,7 @@ export function buildBoard(
       stale_warning: stale,
       created_at: job.created_at,
       picked_at: lastPickedTs(events),
+      received_at: lastValidAckTs(events),
       last_event_at: events.length > 0 ? events[events.length - 1]!.server_ts : null,
     };
   });

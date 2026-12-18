@@ -40,26 +40,34 @@ function wrap<T>(op: IDBRequest<T>): Promise<T> {
 
 export async function enqueue(ev: QueuedEvent): Promise<void> {
   const db = await openDb();
-  const count = await wrap<number>(tx(db).count());
-  if (count >= MAX_QUEUED) {
+  try {
+    const count = await wrap<number>(tx(db).count());
+    if (count >= MAX_QUEUED) {
+      throw new Error("cola local llena");
+    }
+    await wrap(tx(db).put(ev));
+  } finally {
     db.close();
-    throw new Error("cola local llena");
   }
-  await wrap(tx(db).put(ev));
-  db.close();
 }
 
 export async function listQueued(): Promise<QueuedEvent[]> {
   const db = await openDb();
-  const all = await wrap<QueuedEvent[]>(tx(db).getAll());
-  db.close();
-  return all.sort((a, b) => a.queued_at - b.queued_at);
+  try {
+    const all = await wrap<QueuedEvent[]>(tx(db).getAll());
+    return all.sort((a, b) => a.queued_at - b.queued_at);
+  } finally {
+    db.close();
+  }
 }
 
 async function dequeue(key: string): Promise<void> {
   const db = await openDb();
-  await wrap(tx(db).delete(key));
-  db.close();
+  try {
+    await wrap(tx(db).delete(key));
+  } finally {
+    db.close();
+  }
 }
 
 export async function flushQueue(
@@ -77,7 +85,9 @@ export async function flushQueue(
 
 export async function queueCount(): Promise<number> {
   const db = await openDb();
-  const n = await wrap<number>(tx(db).count());
-  db.close();
-  return n;
+  try {
+    return await wrap<number>(tx(db).count());
+  } finally {
+    db.close();
+  }
 }

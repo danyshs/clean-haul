@@ -183,7 +183,19 @@ export function evaluate(
 export function lastPickedTs(events: AppEvent[]): number | null {
   let ts: number | null = null;
   for (const e of events) {
-    if (e.event_type === "picked_up") ts = e.server_ts;
+    if (e.event_type === "picked_up" && (ts === null || e.server_ts > ts)) {
+      ts = e.server_ts;
+    }
+  }
+  return ts;
+}
+
+export function lastValidAckTs(events: AppEvent[]): number | null {
+  let ts: number | null = null;
+  for (const e of events) {
+    if (e.event_type !== "plant_ack") continue;
+    if (e.payload.pin_ok === false && e.payload.source === "ptar_pin") continue;
+    if (ts === null || e.server_ts > ts) ts = e.server_ts;
   }
   return ts;
 }

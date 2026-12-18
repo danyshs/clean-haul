@@ -1,7 +1,7 @@
 
 import { appendEvent, type EventStore } from "./events";
 import { evaluate, type EvalResult, type FsmConfig, type JobRow } from "./fsm";
-import { cloneScenario, defaultFsmConfig } from "../config/sampleData";
+import { defaultFsmConfig, nextJobCode } from "../config/sampleData";
 import { helpReply, parseCommand, solicitReply } from "./parser";
 
 export interface RequisitionStore extends EventStore {
@@ -59,11 +59,12 @@ async function runParsed(
     };
   }
 
-  if (await store.getJob(parsed.clone_from) === null) {
+  const source = await store.getJob(parsed.clone_from);
+  if (source === null) {
     return { reply: "Trabajo no encontrado.", wrote: false, job_id: null };
   }
   const taken = (await store.getJobs()).map((j) => j.job_id);
-  const { job } = cloneScenario(parsed.clone_from, taken, nowMs);
+  const job: JobRow = { ...source, job_id: nextJobCode(taken), created_at: nowMs };
   await store.insertJob(job);
   return { reply: solicitReply(job.job_id), wrote: true, job_id: job.job_id };
 }

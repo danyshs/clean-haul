@@ -236,6 +236,14 @@ export function nextJobCode(takenJobIds: string[]): string {
   throw new Error("J-code space exhausted");
 }
 
+const CANONICAL_SCENARIO: Record<string, number> = {
+  H01: 1,
+  H02: 6,
+  H03: 3,
+  H04: 4,
+  H05: 5,
+};
+
 export function cloneScenario(
   seedJobId: string,
   takenJobIds: string[],
@@ -245,15 +253,13 @@ export function cloneScenario(
   const seed = jobs.find((j) => j.job_id === seedJobId) ?? jobs[0];
   if (!seed) throw new Error("no seed jobs");
   const job: JobRow = { ...seed, job_id: nextJobCode(takenJobIds), created_at: t0 };
-  const events = [1, 2, 3, 4, 5, 6]
-    .map((n) => SCENARIO_EVENTS[n]?.(t0) ?? [])
-    .flat()
-    .filter((e) => e.job_id === seedJobId)
-    .map((e, i) => ({
-      ...e,
-      job_id: job.job_id,
-      idempotency_key: `${job.job_id}:${e.event_type}:mint${i}`,
-    }));
+  const scenarioNum = CANONICAL_SCENARIO[seedJobId];
+  const sourceEvents = scenarioNum !== undefined ? (SCENARIO_EVENTS[scenarioNum]?.(t0) ?? []) : [];
+  const events = sourceEvents.map((e, i) => ({
+    ...e,
+    job_id: job.job_id,
+    idempotency_key: `${job.job_id}:${e.event_type}:mint${i}`,
+  }));
   return { job, events };
 }
 

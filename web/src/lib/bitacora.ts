@@ -17,7 +17,7 @@ export const COLUMNS = [
 export function bitacoraRows(jobs: BoardJob[]): (string | number | null)[][] {
   return jobs.map((j) => [
     j.picked_at === null ? "" : new Date(j.picked_at).toISOString(),
-    j.last_event_at === null ? "" : new Date(j.last_event_at).toISOString(),
+    j.received_at === null ? "" : new Date(j.received_at).toISOString(),
     j.declared_m3,
     j.received_m3,
     j.property_name,
@@ -31,8 +31,10 @@ export function bitacoraRows(jobs: BoardJob[]): (string | number | null)[][] {
 
 function csvCell(v: string | number | null): string {
   if (v === null) return "";
-  const s = String(v);
-  return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+  const raw = String(v);
+  // Neutralize spreadsheet formula prefixes on text values.
+  const s = typeof v === "string" && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 }
 
 export function bitacoraCsv(jobs: BoardJob[]): string {

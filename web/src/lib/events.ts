@@ -60,6 +60,9 @@ export async function appendEvent(
   if (insert.client_nonce.length === 0) {
     throw new InvalidEventError("client_nonce vacío");
   }
+  if (typeof insert.client_ts !== "number" || !Number.isFinite(insert.client_ts) || Math.abs(insert.client_ts) > 8.64e15) {
+    throw new InvalidEventError("marca de tiempo no válida");
+  }
 
   // payload is jsonb — no DB constraint can help here. The FSM's ratio and
   // haversine math must never see m3 <= 0 or non-finite coords: a negative
@@ -77,6 +80,10 @@ export async function appendEvent(
       throw new InvalidEventError(`${key} no válido: se requiere un número finito`);
     }
   }
+  // Check job existence before insert so unknown IDs return 400 instead of hitting the FK constraint.
+  const job = await store.getJob(insert.job_id);
+  if (job === null) throw new InvalidEventError(`trabajo desconocido: ${insert.job_id}`);
+
   const key = idempotencyKey(insert.job_id, eventType, insert.client_nonce);
   const inserted = await store.insertIgnore(key, {
     idempotency_key: key,
@@ -86,8 +93,6 @@ export async function appendEvent(
     client_ts: insert.client_ts,
     server_ts: nowMs,
   });
-  const job = await store.getJob(insert.job_id);
-  if (job === null) throw new InvalidEventError(`trabajo desconocido: ${insert.job_id}`);
   const events = await store.listEvents(insert.job_id);
   return { inserted, state: evaluate(job, events, nowMs, config), jobId: insert.job_id };
 }
