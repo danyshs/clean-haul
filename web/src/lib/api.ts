@@ -8,8 +8,10 @@ import {
   type QueuedEvent,
 } from "./offline";
 
-export function replayOnRestore(): void {
-  void replayQueue().catch(() => undefined);
+export function replayOnRestore(onDone?: () => void): void {
+  void replayQueue()
+    .catch(() => undefined)
+    .finally(() => { onDone?.(); });
 }
 
 export type { BoardJob } from "./board";
@@ -33,8 +35,14 @@ let forceSaveFailure = false;
 export function setSimulateOffline(v: boolean): void {
   simulateOffline = v;
 }
+export function getSimulateOffline(): boolean {
+  return simulateOffline;
+}
 export function setForceSaveFailure(v: boolean): void {
   forceSaveFailure = v;
+}
+export function getForceSaveFailure(): boolean {
+  return forceSaveFailure;
 }
 
 export async function fetchBoard(): Promise<BoardJob[]> {
@@ -48,6 +56,7 @@ export async function fetchJob(jobId: string): Promise<BoardJob | null> {
   const res = await fetch(`/api/jobs?job_id=${encodeURIComponent(jobId)}`, {
     cache: "no-store",
   });
+  if (res.status === 404) return null;
   if (!res.ok) throw new Error(`trabajo: ${res.status}`);
   const body = (await res.json()) as { job: BoardJob | null };
   return body.job;
@@ -105,18 +114,20 @@ export async function submitEvent(input: EventInput): Promise<SubmitOutcome> {
     }
     return { ok: false, reason: "enqueue_failed", message: `API ${res.status}` };
   } catch {
-
     try {
       await enqueue(queuedEvent);
+      return { ok: true, state: "Pendiente de PTAR", queued: true };
     } catch (e) {
       return { ok: false, reason: "enqueue_failed", message: String(e) };
     }
-    return { ok: false, reason: "enqueue_failed", message: "sin conexión — en cola" };
   }
 }
 
+let inFlightReplay: Promise<number> | null = null;
+
 export async function replayQueue(): Promise<number> {
-  return flushQueue(async (ev) => {
+  if (inFlightReplay !== null) return inFlightReplay;
+  inFlightReplay = flushQueue(async (ev) => {
     const res = await postEvent({
       job_id: ev.job_id,
       event_type: ev.event_type,
@@ -127,7 +138,10 @@ export async function replayQueue(): Promise<number> {
     if (res.ok) return;
     if (res.status === 400 || res.status === 403) return;
     throw new Error(`replay falló con ${res.status}`);
+  }).finally(() => {
+    inFlightReplay = null;
   });
+  return inFlightReplay;
 }
 
 if (typeof window !== "undefined") {

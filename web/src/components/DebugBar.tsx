@@ -1,7 +1,16 @@
 
 import { useState } from "preact/hooks";
 import type { JSX } from "preact";
-import { replayOnRestore, setForceSaveFailure, setInjectedDropoff, setSimulateOffline } from "../lib/api";
+import {
+  getForceSaveFailure,
+  getInjectedDropoff,
+  getSimulateOffline,
+  replayOnRestore,
+  setForceSaveFailure,
+  setInjectedDropoff,
+  setSimulateOffline,
+} from "../lib/api";
+import { navigate } from "../app";
 import { DISPUTE_DROPOFF, PTAR_COORD } from "../config/locality";
 import { useI18n } from "../lib/i18n";
 
@@ -20,18 +29,17 @@ async function postDebug(payload: Record<string, unknown>): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  const body = (await res.json()) as { job_id?: string; error?: string };
+  const body = (await res.json().catch(() => ({}))) as { job_id?: string; error?: string };
   if (!res.ok) throw new Error(body.error ?? `debug ${res.status}`);
   if (typeof body.job_id === "string") {
-
-    window.location.href = `/driver?dispatch=${encodeURIComponent(body.job_id)}`;
+    navigate(`/driver?dispatch=${encodeURIComponent(body.job_id)}`);
   }
 }
 
 export function DebugBar({ onDone }: { onDone: () => void }): JSX.Element {
-  const [offline, setOffline] = useState(false);
-  const [fail, setFail] = useState(false);
-  const [farGps, setFarGps] = useState(false);
+  const [offline, setOffline] = useState(getSimulateOffline);
+  const [fail, setFail] = useState(getForceSaveFailure);
+  const [farGps, setFarGps] = useState(() => getInjectedDropoff() !== null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string>("");
   const { t } = useI18n();
@@ -44,29 +52,34 @@ export function DebugBar({ onDone }: { onDone: () => void }): JSX.Element {
       setNote(noteText);
       onDone();
     } catch (e) {
-      setNote(String(e));
+      setNote(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <details id="debugbar" aria-label={t("dbg_title")}>
-      <summary style={{ cursor: "pointer", fontWeight: 700 }}>{t("dbg_title")}</summary>
+    <details id="debugbar" className="tool" aria-label={t("dbg_title")}>
+      <summary>{t("dbg_title")}</summary>
       <div className="inline">
         <strong>{t("dbg_samples")}</strong>
         {SCENARIO_KEYS.map((s) => (
-          <button key={s.n} disabled={busy} onClick={() => run({ action: "mint_scenario", scenario: s.n }, "")} aria-label={`${t(s.key)} — acuña copia`}>{t(s.key)}</button>
+          <button key={s.n} type="button" disabled={busy} onClick={() => run({ action: "mint_scenario", scenario: s.n }, "")} aria-label={`${t(s.key)} — ${t("dbg_mint_aria")}`}>{t(s.key)}</button>
         ))}
-        <button disabled={busy} onClick={() => run({ action: "stale_inject" }, "")} aria-label={t("dbg_stale")}>{t("dbg_stale")}</button>
-        <button disabled={busy} onClick={() => run({ action: "reset" }, t("dbg_reset_done"))} aria-label={t("dbg_reset")}>{t("dbg_reset")}</button>
+        <button type="button" disabled={busy} onClick={() => run({ action: "stale_inject" }, "")} aria-label={t("dbg_stale")}>{t("dbg_stale")}</button>
+        <button type="button" disabled={busy} onClick={() => run({ action: "reset" }, t("dbg_reset_done"))} aria-label={t("dbg_reset")}>{t("dbg_reset")}</button>
       </div>
       <div className="inline" style={{ marginTop: "0.5rem" }}>
         <label>
           <input
             type="checkbox"
             checked={offline}
-            onChange={(e) => { setOffline(e.currentTarget.checked); setSimulateOffline(e.currentTarget.checked); if (!e.currentTarget.checked) replayOnRestore(); }}
+            onChange={(e) => {
+              const checked = e.currentTarget.checked;
+              setOffline(checked);
+              setSimulateOffline(checked);
+              if (!checked) replayOnRestore(onDone);
+            }}
             aria-label={t("dbg_offline")}
           />{" "}{t("dbg_offline")}
         </label>

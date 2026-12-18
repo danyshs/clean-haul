@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 // Drive the real public/sw.js: stub enough of the ServiceWorkerGlobalScope,
 // then fire captured fetch events at a fake Cache. Requests are plain
-// objects — the handler only reads .url and .mode.
-type FetchHandler = (e: { request?: { url: string; mode: string }; respondWith?: (p: Promise<Response>) => void; waitUntil?: (p: Promise<unknown>) => void }) => void;
+// objects — the handler only reads .url, .mode, and .method.
+type FetchHandler = (e: { request?: { url: string; mode: string; method?: string }; respondWith?: (p: Promise<Response>) => void; waitUntil?: (p: Promise<unknown>) => void }) => void;
 const handlers: Record<string, FetchHandler> = {};
 
 const stored = new Map<string, Response>();
@@ -24,7 +24,11 @@ const fakeCache = {
 };
 const fakeCaches = {
   open: async (): Promise<typeof fakeCache> => fakeCache,
-  match: async (): Promise<Response | undefined> => undefined,
+  match: async (req: string | { url: string }): Promise<Response | undefined> => {
+    const raw = typeof req === "string" ? req : req.url;
+    const u = new URL(raw, "https://app.test");
+    return stored.get(u.pathname + u.search);
+  },
 };
 
 globalThis.caches = fakeCaches as unknown as typeof globalThis.caches;
@@ -55,10 +59,10 @@ interface Fired {
   answered: boolean;
   answer: Promise<Response> | null;
 }
-function fire(url: string, mode: string): Fired {
+function fire(url: string, mode: string, method = "GET"): Fired {
   const result: Fired = { answered: false, answer: null };
   handlers["fetch"]!({
-    request: { url, mode },
+    request: { url, mode, method },
     respondWith: (p: Promise<Response>): void => { result.answered = true; result.answer = p; },
   });
   return result;
@@ -124,5 +128,32 @@ describe("service worker cache bounds", () => {
     expect(stored.size).toBe(40);
     expect(stored.has("/assets/h0-0.js")).toBe(false);
     expect(stored.has("/assets/h44-308.js")).toBe(true);
+  });
+
+  test("non-GET requests are never intercepted or cached", () => {
+    const f = fire("https://app.test/driver", "same-origin", "POST");
+    expect(f.answered).toBe(false);
+  });
+
+  test("non-OK responses are not stored in the cache", async () => {
+    stored.clear();
+    globalThis.fetch = (async () => new Response("err", { status: 503 })) as unknown as typeof fetch;
+    const f = fire("https://app.test/assets/broken-1.js", "same-origin");
+    expect(f.answered).toBe(true);
+    const res = await f.answer!;
+    expect(res.status).toBe(503);
+    await settle();
+    expect(stored.has("/assets/broken-1.js")).toBe(false);
+  });
+
+  test("offline navigation to a dispatch query falls back to the cached root shell", async () => {
+    stored.clear();
+    stored.set("/", new Response("<html>shell</html>", { status: 200 }));
+    globalThis.fetch = (async () => { throw new Error("offline"); }) as unknown as typeof fetch;
+    const f = fire("https://app.test/driver?dispatch=J101", "navigate");
+    expect(f.answered).toBe(true);
+    const res = await f.answer!;
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain("shell");
   });
 });

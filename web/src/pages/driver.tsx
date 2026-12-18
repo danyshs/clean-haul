@@ -10,6 +10,7 @@ import {
   submitEvent,
   type SubmitOutcome,
 } from "../lib/api";
+import { navigate } from "../app";
 import { StateBadges } from "../components/StateBadge";
 import { SaveRetry } from "../components/SaveRetry";
 import { DEMO_PICKUP_GPS, PTAR_COORD } from "../config/locality";
@@ -24,13 +25,16 @@ interface Draft {
   client_nonce: string;
 }
 
-function dispatchFromUrl(): string {
-  return new URLSearchParams(window.location.search).get("dispatch") ?? "";
+type LoadStatus = "idle" | "loading" | "loaded" | "not_found" | "error";
+
+function dispatchFromSearch(search: string): string {
+  return (new URLSearchParams(search).get("dispatch") ?? "").trim().toUpperCase();
 }
 
-export function DriverPage(): JSX.Element {
-  const dispatch = dispatchFromUrl();
+export function DriverPage({ search }: { search: string }): JSX.Element {
+  const dispatch = dispatchFromSearch(search);
   const [job, setJob] = useState<BoardJob | null>(null);
+  const [loadStatus, setLoadStatus] = useState<LoadStatus>(dispatch === "" ? "idle" : "loading");
   const [declared, setDeclared] = useState("4.5");
   const [deviceGps, setDeviceGps] = useState<Coord | null>(null);
   const [pending, setPending] = useState<Draft | null>(null);
@@ -41,23 +45,47 @@ export function DriverPage(): JSX.Element {
 
   const refresh = useCallback((): void => {
     if (dispatch === "") return;
-    void fetchJob(dispatch).then((j) => { if (j !== null) setJob(j); }).catch(() => undefined);
+    void fetchJob(dispatch)
+      .then((j) => {
+        if (j === null) {
+          setJob(null);
+          setLoadStatus("not_found");
+        } else {
+          setJob(j);
+          setLoadStatus("loaded");
+        }
+      })
+      .catch(() => { setLoadStatus((prev) => (prev === "loaded" ? "loaded" : "error")); });
   }, [dispatch]);
 
   useEffect(() => {
-    if (dispatch === "") return;
+    setJob(null);
+    setPending(null);
+    setNote("");
+    if (dispatch === "") {
+      setLoadStatus("idle");
+      return;
+    }
+    setLoadStatus("loading");
     let cancelled = false;
     void fetchJob(dispatch)
       .then((j) => {
-        if (cancelled || j === null) return;
+        if (cancelled) return;
+        if (j === null) {
+          setLoadStatus("not_found");
+          return;
+        }
         setJob(j);
+        setLoadStatus("loaded");
         if (j.declared_m3 !== null) setDeclared(String(j.declared_m3));
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setLoadStatus("error");
+      });
     return () => { cancelled = true; };
   }, [dispatch]);
 
-  const send = useCallback(async (draft: Draft): Promise<void> => {
+  const send = useCallback(async (draft: Draft): Promise<boolean> => {
     const outcome: SubmitOutcome = await submitEvent({
       job_id: draft.job_id,
       event_type: draft.event_type,
@@ -65,18 +93,25 @@ export function DriverPage(): JSX.Element {
       client_nonce: draft.client_nonce,
       client_ts: Date.now(),
     });
+    queue.refresh();
     if (!outcome.ok) {
+      if (outcome.reason === "rejected") {
+        setPending(null);
+        setNote(outcome.message);
+        return false;
+      }
       setPending(draft);
-      return;
+      return false;
     }
     setPending(null);
     setNote(outcome.queued ? t("drv_queued_note") : t("drv_sent"));
-    refresh();
-  }, [refresh, t]);
+    if (!outcome.queued) refresh();
+    return true;
+  }, [queue, refresh, t]);
 
   const m3 = (): number | null => {
     const n = Number(declared.replace(",", "."));
-    return declared.trim() === "" || !(n > 0) ? null : n;
+    return declared.trim() === "" || !Number.isFinite(n) || !(n > 0) ? null : n;
   };
 
   function recogido(): void {
@@ -90,13 +125,22 @@ export function DriverPage(): JSX.Element {
     void send({ job_id: dispatch, event_type: "picked_up", payload, client_nonce: mintNonce() });
   }
 
-  function llegada(): void {
+  async function llegada(): Promise<void> {
     if (dispatch === "") { setNote(t("drv_missing")); return; }
     const drop = getInjectedDropoff() ?? PTAR_COORD;
-    void send({ job_id: dispatch, event_type: "dropoff_gps", payload: { lat: drop.lat, lng: drop.lng }, client_nonce: mintNonce() });
-    setTimeout(() => {
-      void send({ job_id: dispatch, event_type: "arrival_ping", payload: {}, client_nonce: mintNonce() });
-    }, 700);
+    const dropOk = await send({
+      job_id: dispatch,
+      event_type: "dropoff_gps",
+      payload: { lat: drop.lat, lng: drop.lng },
+      client_nonce: mintNonce(),
+    });
+    if (!dropOk) return;
+    await send({
+      job_id: dispatch,
+      event_type: "arrival_ping",
+      payload: {},
+      client_nonce: mintNonce(),
+    });
   }
 
   function captureDeviceGps(): void {
@@ -107,18 +151,23 @@ export function DriverPage(): JSX.Element {
     );
   }
 
+  const dispatchSummary =
+    loadStatus === "loaded" && job !== null ? `— ${job.property_name} → ${job.ptar_name}`
+    : loadStatus === "not_found" ? `— ${t("drv_not_found")}`
+    : loadStatus === "error" ? `— ${t("drv_load_err")}`
+    : `— ${t("drv_loading")}`;
+
   return (
     <>
       <h1 className="text-2xl sm:text-4xl">{t("drv_title")}</h1>
       {dispatch !== "" ? (
         <p>
-          <strong>{dispatch}</strong>{" "}
-          {job === null ? `— ${t("drv_loading")}` : `— ${job.property_name} → ${job.ptar_name}`}
+          <strong>{dispatch}</strong> {dispatchSummary}
         </p>
       ) : (
         <p>{t("drv_open_hint")} <code>?dispatch=J101</code> {t("drv_open_hint2")}</p>
       )}
-      <DispatchBox onGo={(id) => { window.location.href = `/driver?dispatch=${encodeURIComponent(id)}`; }} />
+      <DispatchBox onGo={(id) => navigate(`/driver?dispatch=${encodeURIComponent(id)}`)} />
       {queuedCount > 0 ? (
         <p className="badge badge-note" role="status">
           {queuedCount} {t("drv_queued")}
@@ -133,7 +182,7 @@ export function DriverPage(): JSX.Element {
           <input
             inputMode="decimal" value={declared}
             onInput={(e) => setDeclared((e.target as HTMLInputElement).value)}
-            aria-label="Metros cúbicos declarados"
+            aria-label={t("drv_m3")}
             style={{ marginLeft: "0.5rem", width: "7rem" }}
           />
         </label>
@@ -141,14 +190,16 @@ export function DriverPage(): JSX.Element {
           {t("drv_gps_note")}
         </p>
         <div className="inline">
-          <button onClick={recogido} aria-label="Confirmar recogida de carga">{t("drv_pickup")}</button>
-          <button onClick={llegada} aria-label="Confirmar llegada a la PTAR">{t("drv_arrival")}</button>
-          <button onClick={captureDeviceGps} aria-label="Capturar GPS del dispositivo (solo telemetría visible)">{t("drv_gps_btn")}</button>
+          <button type="button" onClick={recogido} aria-label={t("drv_pickup")}>{t("drv_pickup")}</button>
+          <button type="button" onClick={() => void llegada()} aria-label={t("drv_arrival")}>{t("drv_arrival")}</button>
+          <button type="button" onClick={captureDeviceGps} aria-label={t("drv_gps_btn")}>{t("drv_gps_btn")}</button>
         </div>
         {deviceGps !== null ? (
           <p className="jlist">{t("drv_telemetry")} {deviceGps.lat.toFixed(4)}, {deviceGps.lng.toFixed(4)}</p>
         ) : null}
-        {job !== null ? <p><StateBadges state={job.state} badges={job.badges} stale={job.stale_warning} /></p> : null}
+        {job !== null ? (
+          <p><StateBadges state={job.state} badges={job.badges} stale={job.stale_warning} reason={job.dispute_reason} /></p>
+        ) : null}
         {note ? <p role="status">{note}</p> : null}
       </div>
     </>
@@ -159,15 +210,22 @@ function DispatchBox({ onGo }: { onGo: (id: string) => void }): JSX.Element {
   const [id, setId] = useState("");
   const { t } = useI18n();
   return (
-    <form className="inline" onSubmit={(e) => { e.preventDefault(); if (id !== "") onGo(id); }}>
+    <form
+      className="inline"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const trimmed = id.trim().toUpperCase();
+        if (trimmed !== "") onGo(trimmed);
+      }}
+    >
       <label>
         {t("drv_dispatch")}{" "}
         <input
           value={id} onInput={(e) => setId((e.target as HTMLInputElement).value)} placeholder="J101"
-          aria-label="Job ID de despacho" style={{ width: "7rem" }}
+          aria-label={t("drv_dispatch")} style={{ width: "7rem" }}
         />
       </label>
-      <button type="submit" aria-label="Abrir el trabajo">{t("drv_open")}</button>
+      <button type="submit" aria-label={t("drv_open")}>{t("drv_open")}</button>
     </form>
   );
 }

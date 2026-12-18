@@ -18,17 +18,18 @@ function JobCard({ j, fresh }: { j: BoardJob; fresh: boolean }): JSX.Element {
         <StateBadges state={j.state} badges={[]} flash={false} reason={j.dispute_reason} />
       </div>
       <p className="muted" style={{ margin: "0.15rem 0" }}>
-        <small># {j.job_id} · {j.hauler_name} · 🚚 {j.plate}</small>
+        <small>#{j.job_id} · {j.hauler_name} · {t("th_plate")}: {j.plate}</small>
       </p>
       <p style={{ margin: "0.15rem 0" }}>
-        <small className="muted">🛁 {j.ptar_name}</small>
+        <small className="muted">{t("th_ptar")}: {j.ptar_name}</small>
       </p>
       <p className="inline" style={{ margin: 0 }}>
         {j.declared_m3 === null ? <span className="badge badge-note badge-compact">{t("unknown")} m³</span> :
-          <>{j.declared_m3.toFixed(1)} m³ {j.received_m3 === null ? "→ —" : `→ ${j.received_m3.toFixed(1)} m³`}</>}
+          <span>{j.declared_m3.toFixed(1)} m³</span>}
+        <span>→ {j.received_m3 === null ? "—" : `${j.received_m3.toFixed(1)} m³`}</span>
         {j.badges.map((b) => <BadgeChip key={b} badge={b} />)}
-        {j.stale_warning ? <span className="badge badge-note badge-compact">Sin llegada PTAR (&gt;12h)</span> : null}
-        {fresh ? <span className="just-changed">cambió / just changed</span> : null}
+        {j.stale_warning ? <span className="badge badge-warn badge-compact">{t("stale_short")}</span> : null}
+        {fresh ? <span className="just-changed">{t("just_changed")}</span> : null}
       </p>
     </div>
   );
@@ -42,7 +43,7 @@ function BoardTable({ jobs, fresh }: { jobs: BoardJob[]; fresh: Set<string> }): 
   return (
     <>
       <div className="overflow-x-auto hidden lg:block">
-        <table aria-label="Tablero de trabajos">
+        <table aria-label={t("board_table_aria")}>
           <thead>
             <tr>
               <th scope="col">{t("th_job")}</th>
@@ -71,8 +72,7 @@ function BoardTable({ jobs, fresh }: { jobs: BoardJob[]; fresh: Set<string> }): 
           </tbody>
         </table>
       </div>
-      { }
-      <div className="lg:hidden stack" aria-label="Tablero de trabajos">
+      <div className="lg:hidden stack" aria-label={t("board_table_aria")}>
         {jobs.map((j) => (
           <JobCard key={j.job_id} j={j} fresh={fresh.has(j.job_id)} />
         ))}
@@ -82,7 +82,7 @@ function BoardTable({ jobs, fresh }: { jobs: BoardJob[]; fresh: Set<string> }): 
 }
 
 export function BoardPage(): JSX.Element {
-  const { data, error } = usePolling(fetchBoard, 5000);
+  const { data, error, refresh } = usePolling(fetchBoard, 5000);
   const view = pollView(data, error);
   const jobs = data ?? [];
   const canonical = jobs.filter((j) => j.job_id.startsWith("H"));
@@ -96,18 +96,19 @@ export function BoardPage(): JSX.Element {
       <p>
         {t("board_sub")} — {TOWN}, {CANTON}. <small>{t("board_note")}</small>
       </p>
-      { }
       <div className="inline" style={{ marginBottom: "0.75rem" }}>
         <details className="tool">
           <summary>WhatsApp Sandbox</summary>
           <WhatsAppQRCard />
         </details>
-        <DebugBar onDone={() => undefined} />
+        <DebugBar onDone={refresh} />
       </div>
       {/* a dead fetch is not an empty board: only show the empty-state when
           the API actually answered */}
       {view.state === "down_never" ? (
         <p className="badge badge-warn" role="alert">{t("conn_lost")}</p>
+      ) : data === null ? (
+        <p className="muted" role="status">{t("loading")}</p>
       ) : (
         <BoardTable jobs={canonical} fresh={fresh} />
       )}

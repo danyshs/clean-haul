@@ -315,18 +315,26 @@ button, input, select, textarea {
   border-radius: 10px;
   padding: 0.5em 0.85em;
 }
+a[href], summary, select, input[type="checkbox"] {
+  cursor: pointer;
+}
 button {
   cursor: pointer;
   font-weight: 650;
   box-shadow: var(--shadow);
   transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
-button:active {
+button:active:not(:disabled) {
   transform: translateY(1px);
   box-shadow: none;
 }
-button:hover {
+button:hover:not(:disabled) {
   text-decoration: none;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 :focus-visible {
   outline: 3px solid var(--info-ink);
@@ -666,7 +674,7 @@ small {
 #debugbar {
   border: none;
   background: transparent;
-  color: var(--amber-ink);
+  color: var(--ink);
   padding: 0;
   margin-bottom: 0;
 }
@@ -676,11 +684,17 @@ small {
   @supports (color: color-mix(in lab, red, red)) {
     background: color-mix(in oklab, var(--amber-bg) 55%, var(--paper));
   }
+  color: var(--amber-ink);
   padding: 0.75rem;
   border-radius: var(--radius);
 }
 #debugbar > summary {
   border-color: var(--line);
+  color: var(--ink);
+}
+#debugbar[open] > summary {
+  color: var(--amber-ink);
+  border-color: var(--amber-line);
 }
 #debugbar button {
   border-color: var(--amber-ink);

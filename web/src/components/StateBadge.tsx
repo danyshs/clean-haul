@@ -3,8 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 import type { Badge as BadgeKind, DisputeReason, JobState } from "../lib/fsm";
 import type { BoardJob } from "../lib/board";
-import { STALE_WARNING_LABEL_ES } from "../config/locality";
-import { useI18n } from "../lib/i18n";
+import { useI18n, type Key } from "../lib/i18n";
 
 export function useJustChanged(board: BoardJob[]): Set<string> {
   const prev = useRef<Map<string, string>>(new Map());
@@ -36,24 +35,11 @@ const STATE_CLASS: Record<JobState, string> = {
   "Disputed": "badge-state-disputed",
 };
 
-const BADGE_LABEL: Record<BadgeKind, { text: string; cls: string }> = {
-
-  driver_offline: {
-    text: "Teléfono del conductor sin conexión",
-    cls: "badge-note",
-  },
-  self_attested: {
-    text: "Mismo operador — no verificado independientemente",
-    cls: "badge-note",
-  },
-  whatsapp_no_pin: {
-    text: "Cerrado vía WhatsApp — PIN no presentado",
-    cls: "badge-note",
-  },
-  disputed_recovered: {
-    text: "Disputa recuperada",
-    cls: "badge-note",
-  },
+const BADGE_KEY: Record<BadgeKind, Key> = {
+  driver_offline: "badge_driver_offline",
+  self_attested: "badge_self_attested",
+  whatsapp_no_pin: "badge_whatsapp_no_pin",
+  disputed_recovered: "badge_disputed_recovered",
 };
 
 export function StateBadge({ state }: { state: JobState }): JSX.Element {
@@ -61,8 +47,8 @@ export function StateBadge({ state }: { state: JobState }): JSX.Element {
 }
 
 export function BadgeChip({ badge }: { badge: BadgeKind }): JSX.Element {
-  const b = BADGE_LABEL[badge];
-  return <span className={`badge ${b.cls} badge-compact`}>{b.text}</span>;
+  const { t } = useI18n();
+  return <span className="badge badge-note badge-compact">{t(BADGE_KEY[badge])}</span>;
 }
 
 export function StateBadges({
@@ -88,9 +74,8 @@ export function StateBadges({
       {badges.map((b) => (
         <BadgeChip key={b} badge={b} />
       ))}
-      {stale ? <span className="badge badge-warn">{STALE_WARNING_LABEL_ES}</span> : null}
-      { }
-      {flash ? <span className="just-changed">cambió / just changed</span> : null}
+      {stale ? <span className="badge badge-warn">{t("stale_warning")}</span> : null}
+      {flash ? <span className="just-changed">{t("just_changed")}</span> : null}
     </>
   );
 }

@@ -14,7 +14,7 @@ export function SaveRetry({
     <p className="badge badge-warn" role="alert">
       {t("save_not_saved")} {message}{" "}
       <small>{t("save_preserved")}</small>{" "}
-      <button type="button" onClick={onRetry} aria-label="Reintentar guardado (Retry save)">
+      <button type="button" onClick={onRetry} aria-label={t("save_retry_aria")}>
         {t("save_retry")}
       </button>
     </p>
