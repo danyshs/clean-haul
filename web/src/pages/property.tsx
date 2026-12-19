@@ -13,6 +13,14 @@ import {
 } from "../lib/bitacora";
 import { useI18n } from "../lib/i18n";
 
+function formatCell(c: string | number | null): string {
+  if (c === null || c === "") return "—";
+  if (typeof c === "string" && /^\d{4}-\d{2}-\d{2}T/.test(c)) {
+    return `${c.replace("T", " ").slice(0, 16)}Z`;
+  }
+  return String(c);
+}
+
 function download(name: string, content: string, type: string): void {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const a = document.createElement("a");
@@ -145,14 +153,14 @@ export function PropertyPage(): JSX.Element {
         ) : (
           <>
             <div className="overflow-x-auto hidden lg:block">
-              <table style={{ marginTop: "0.75rem" }} aria-label={t("prop_bitacora")}>
+              <table className="compact-table" style={{ marginTop: "0.75rem" }} aria-label={t("prop_bitacora")}>
                 <thead>
                   <tr>{COLUMNS.map((c) => <th key={c} scope="col">{c}</th>)}</tr>
                 </thead>
                 <tbody>
                   {bitacoraRows(visible).map((r, i) => (
                     <tr key={visible[i]!.job_id}>
-                      {r.map((c, k) => <td key={k}>{c === null || c === "" ? "—" : String(c)}</td>)}
+                      {r.map((c, k) => <td key={k}>{formatCell(c)}</td>)}
                     </tr>
                   ))}
                 </tbody>
@@ -164,8 +172,7 @@ export function PropertyPage(): JSX.Element {
                   <strong className="muted" style={{ fontWeight: 600 }}><small>#{visible[i]!.job_id}</small></strong>
                   {r.map((c, k) => (
                     <p key={k} style={{ margin: "0.1rem 0" }}>
-                      <small>{COLUMNS[k]}:</small>{" "}
-                      {c === null || c === "" ? "—" : (typeof c === "string" && /^\d{4}-\d{2}-\d{2}T/.test(c) ? c.replace("T", " ").slice(0, 16) : String(c))}
+                      <small>{COLUMNS[k]}:</small> {formatCell(c)}
                     </p>
                   ))}
                 </div>
